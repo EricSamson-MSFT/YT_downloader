@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Permissions for the main window. App commands are defined in src/main.rs; dialog/opener plugins are only used from Rust.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

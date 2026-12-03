@@ -1,0 +1,22 @@
+[package]
+name = "yt-downloader"
+description = "Simple, elegant YouTube downloader for Windows"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+ytd-core = { path = "../crates/ytd-core" }
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+serde.workspace = true
+serde_json.workspace = true
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+
+[target.'cfg(windows)'.dependencies]
+zip = { version = "9.9", default-features = false, features = ["deflate"] }

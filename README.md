@@ -1,2 +1,83 @@
-# YT_downloader
-a simple efficient youtube downloader
+# YT Downloader
+
+A simple, elegant and efficient YouTube downloader for Windows, written in **Rust** with **[Tauri 2](https://tauri.app)**.
+
+- 🎬 **Video**: MP4, MKV, WEBM, up to 4K/8K, with a quality picker
+- 🎵 **Audio**: MP3, M4A, OPUS, FLAC, WAV, with a bitrate picker
+- ✂️ **Download just a section**: drag on the timeline, or play the video and press **Set start** / **Set end** (`I` / `O`) at the playhead
+- ⚡ Small native app (~10 MB), several downloads in parallel, live progress, speed and ETA
+- 🛡️ **Resilient against YouTube changes**: downloads are done by [yt-dlp](https://github.com/yt-dlp/yt-dlp), which the app installs and **auto-updates** for you. It can optionally use your browser's cookies to get past “confirm you're not a bot” and age checks.
+
+## Using the app
+
+1. Paste a link. The video loads in the preview player.
+2. *(Optional)* Pick a section:
+   - **Drag** across the timeline to select a range, or drag the white start/end handles.
+   - **Click** the timeline to seek, then press **⟦ Set start** / **Set end ⟧** (or `I` / `O`).
+   - Type exact times in the *Start* / *End* fields (`1:23`, `1:02:03.5`, `95`, …).
+   - **▶ Preview selection** (`P`) plays exactly the selected section; **Reset** (`R`) selects everything.
+3. Choose a format, a quality and the destination folder, then click **Download**.
+
+Keyboard: `Space`/`K` play/pause · `←`/`→` seek 5 s (`Shift` = 1 s) · `I`/`O` set start/end · `P` preview selection · `R` reset.
+With a handle focused, `←`/`→` nudge it by 1 s (`Shift` = 0.1 s).
+
+> **Frame-accurate cuts.** By default, sections are cut at the nearest keyframe, which is fast but can be off by a second or two. Turn on *Frame-accurate cuts* to re-encode around the cut points instead (slower).
+
+On first launch the app offers to install **yt-dlp** and **ffmpeg** into `%LOCALAPPDATA%\com.ericsamson.ytdownloader\bin`. You can also put `yt-dlp.exe` / `ffmpeg.exe` next to the app or on your `PATH`.
+
+## Developing in VS Code
+
+### Prerequisites (Windows)
+
+1. [Rust](https://rustup.rs) (stable, MSVC toolchain) and **Visual Studio Build Tools** with the *Desktop development with C++* workload
+2. [Node.js](https://nodejs.org) 18+ (only needed for the Tauri CLI and the UI tests)
+3. WebView2: already installed on Windows 10/11
+
+See the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for details (and for Linux/macOS).
+
+### Getting started
+
+```powershell
+git clone https://github.com/EricSamson-MSFT/YT_downloader
+cd YT_downloader
+code .            # accept the recommended extensions (rust-analyzer, Tauri, debuggers)
+npm install       # installs the Tauri CLI
+npm run dev       # starts the app; UI changes in ui/ reload live, Rust changes rebuild
+```
+
+| Task | Command / VS Code task |
+| --- | --- |
+| Run the app in dev mode | `npm run dev` · task **tauri: dev** |
+| Build installers (MSI + NSIS) | `npm run build` → `target/release/bundle/` · task **tauri: build installer** |
+| Run all tests | `cargo test --workspace` and `npm test` · task **test: all** (`Ctrl+Shift+P` → *Run Test Task*) |
+| Lint | `cargo fmt --all` and `cargo clippy --workspace --all-targets` |
+| Debug the Rust side | **F5** → *Debug app (Windows, MSVC)* |
+| Debug the UI | right-click in the running app → *Inspect* (dev builds) |
+| Regenerate icons | edit `app-icon.svg`, then `npm run icons` |
+
+### Project layout
+
+```
+crates/ytd-core/     Pure Rust logic, fully unit-tested, no Tauri dependency
+  src/request.rs       download options → yt-dlp arguments (formats, sections, cookies)
+  src/info.rs          parse `yt-dlp -J` metadata (title, duration, qualities, preview stream)
+  src/progress.rs      parse machine-readable progress lines
+  src/timecode.rs      parse/format timestamps
+  src/tools.rs         locate yt-dlp/ffmpeg, download URLs
+src-tauri/           Desktop app (Tauri commands, processes, installers)
+  src/main.rs          commands exposed to the UI
+  src/download.rs      background yt-dlp jobs, progress events, cancellation
+  src/tools.rs         install/update yt-dlp & ffmpeg
+  tauri.conf.json      window, CSP, bundling
+ui/                  Frontend: plain HTML/CSS/JS, no build step
+  js/main.js           UI logic (player, timeline, options, downloads)
+  js/timeline.js       pure helpers, tested in ui/tests with `node --test`
+```
+
+## Legal
+
+Only download content you have the right to download. Respect YouTube's Terms of Service and copyright law in your country.
+
+## License
+
+Apache-2.0, see [LICENSE](LICENSE).

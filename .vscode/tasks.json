@@ -1,0 +1,42 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "tauri: dev",
+      "detail": "Run the app with hot reload of the UI",
+      "type": "shell",
+      "command": "npm run dev",
+      "isBackground": true,
+      "problemMatcher": "$rustc",
+      "group": "build"
+    },
+    {
+      "label": "cargo: build app (debug)",
+      "type": "shell",
+      "command": "cargo build -p yt-downloader",
+      "problemMatcher": "$rustc",
+      "group": { "kind": "build", "isDefault": true }
+    },
+    {
+      "label": "tauri: build installer",
+      "detail": "Release build + MSI/NSIS installers in target/release/bundle",
+      "type": "shell",
+      "command": "npm run build",
+      "problemMatcher": "$rustc",
+      "group": "build"
+    },
+    {
+      "label": "test: all",
+      "type": "shell",
+      "command": "cargo test --workspace; npm test",
+      "problemMatcher": "$rustc",
+      "group": { "kind": "test", "isDefault": true }
+    },
+    {
+      "label": "lint: clippy + fmt",
+      "type": "shell",
+      "command": "cargo fmt --all -- --check; cargo clippy --workspace --all-targets -- -D warnings",
+      "problemMatcher": "$rustc"
+    }
+  ]
+}
