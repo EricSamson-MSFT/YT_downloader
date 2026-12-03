@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>YT Downloader</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="js/main.js"></script>
+  </head>
+  <body>
+    <div class="backdrop" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-logo" viewBox="0 0 24 24" aria-hidden="true">
+          <defs>
+            <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#ff4d6d" />
+              <stop offset="1" stop-color="#7c3aed" />
+            </linearGradient>
+          </defs>
+          <rect x="1" y="1" width="22" height="22" rx="6" fill="url(#lg)" />
+          <path d="M9.5 6.5 16 10.5 9.5 14.5Z" fill="#fff" />
+          <rect x="6" y="17" width="12" height="1.8" rx=".9" fill="#fff" />
+        </svg>
+        <span>YT Downloader</span>
+      </div>
+      <button id="settings-btn" class="icon-btn" title="Settings" aria-label="Settings">
+        <svg viewBox="0 0 24 24"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+      </button>
+    </header>
+
+    <main>
+      <section id="setup-banner" class="banner" hidden>
+        <div>
+          <strong>One-time setup</strong>
+          <p id="setup-text">yt-dlp and ffmpeg are needed to download videos.</p>
+        </div>
+        <button id="setup-btn" class="btn primary">Install components</button>
+      </section>
+
+      <form id="url-form" class="url-bar glass" autocomplete="off">
+        <svg class="url-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
+        <input id="url-input" type="url" placeholder="Paste a YouTube link…" spellcheck="false" required />
+        <button type="button" id="paste-btn" class="btn ghost">Paste</button>
+        <button type="submit" id="fetch-btn" class="btn primary">
+          <span class="label">Load</span><span class="spinner" aria-hidden="true"></span>
+        </button>
+      </form>
+
+      <section id="empty-state" class="empty">
+        <div class="empty-art" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        </div>
+        <h1>Download any video, or just the part you need</h1>
+        <p>Paste a link above. Mark a section with <kbd>I</kbd> / <kbd>O</kbd> or by dragging on the timeline, then pick a format.</p>
+      </section>
+
+      <section id="editor" class="editor" hidden>
+        <div class="player-col">
+          <div class="player glass">
+            <video id="video" preload="metadata" playsinline></video>
+            <img id="poster" alt="" hidden />
+            <div id="player-note" class="player-note" hidden>Preview unavailable for this video. You can still set the section with the timeline or the time fields.</div>
+            <button id="big-play" class="big-play" aria-label="Play">
+              <svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg>
+            </button>
+          </div>
+
+          <div class="timeline-card glass">
+            <div class="transport">
+              <button id="play-btn" class="icon-btn" title="Play / pause (Space)" aria-label="Play or pause">
+                <svg class="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg>
+                <svg class="i-pause" viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>
+              </button>
+              <span class="clock"><span id="current-time">0:00.0</span> <span class="muted">/ <span id="duration">0:00</span></span></span>
+              <div class="spacer"></div>
+              <button id="mark-in" class="btn chip" title="Set start at playhead (I)">⟦ Set start</button>
+              <button id="mark-out" class="btn chip" title="Set end at playhead (O)">Set end ⟧</button>
+              <button id="preview-sel" class="btn chip" title="Play the selected section (P)">▶ Preview selection</button>
+              <button id="reset-sel" class="btn chip ghost" title="Select the whole video (R)">Reset</button>
+            </div>
+
+            <div id="timeline" class="timeline" tabindex="0" aria-label="Timeline: click to seek, drag to select a section">
+              <div class="track"></div>
+              <div id="selection" class="selection"></div>
+              <div id="hover-time" class="hover-time" hidden></div>
+              <div id="playhead" class="playhead"></div>
+              <div id="handle-start" class="handle start" role="slider" aria-label="Section start" tabindex="0"></div>
+              <div id="handle-end" class="handle end" role="slider" aria-label="Section end" tabindex="0"></div>
+            </div>
+
+            <div class="range-fields">
+              <label>Start <input id="start-input" class="time-input" spellcheck="false" /></label>
+              <span class="range-length" id="range-length"></span>
+              <label>End <input id="end-input" class="time-input" spellcheck="false" /></label>
+            </div>
+          </div>
+        </div>
+
+        <aside class="options glass">
+          <div class="meta">
+            <h2 id="video-title">—</h2>
+            <p id="video-sub" class="muted"></p>
+          </div>
+
+          <div class="field">
+            <span class="field-label">Format</span>
+            <div class="seg-group">
+              <span class="seg-caption">Video</span>
+              <div class="segmented" id="video-formats">
+                <button data-format="mp4">MP4</button>
+                <button data-format="mkv">MKV</button>
+                <button data-format="webm">WEBM</button>
+              </div>
+              <span class="seg-caption">Audio</span>
+              <div class="segmented" id="audio-formats">
+                <button data-format="mp3">MP3</button>
+                <button data-format="m4a">M4A</button>
+                <button data-format="opus">OPUS</button>
+                <button data-format="flac">FLAC</button>
+                <button data-format="wav">WAV</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="field" id="quality-field">
+            <label class="field-label" for="quality-select">Quality</label>
+            <select id="quality-select"></select>
+          </div>
+
+          <div class="field" id="bitrate-field" hidden>
+            <label class="field-label" for="bitrate-select">Audio quality</label>
+            <select id="bitrate-select">
+              <option value="">Best available</option>
+              <option value="320">320 kbps</option>
+              <option value="256">256 kbps</option>
+              <option value="192">192 kbps</option>
+              <option value="128">128 kbps</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <span class="field-label">Section</span>
+            <label class="toggle">
+              <input type="checkbox" id="section-toggle" />
+              <span class="switch"></span>
+              <span>Download selection only <span id="section-summary" class="muted"></span></span>
+            </label>
+            <label class="toggle">
+              <input type="checkbox" id="precise-toggle" />
+              <span class="switch"></span>
+              <span>Frame-accurate cuts <span class="muted">(slower)</span></span>
+            </label>
+          </div>
+
+          <div class="field">
+            <span class="field-label">Save to</span>
+            <div class="folder-row">
+              <span id="folder-path" class="folder-path" title=""></span>
+              <button id="folder-btn" class="btn ghost small">Change</button>
+            </div>
+          </div>
+
+          <button id="download-btn" class="btn primary big">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>
+            Download
+          </button>
+        </aside>
+      </section>
+
+      <section id="downloads" class="downloads" hidden>
+        <h3>Downloads</h3>
+        <ul id="download-list"></ul>
+      </section>
+    </main>
+
+    <div id="settings" class="drawer" hidden>
+      <div class="drawer-panel glass">
+        <div class="drawer-head">
+          <h3>Settings</h3>
+          <button id="settings-close" class="icon-btn" aria-label="Close settings">
+            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+
+        <div class="tool">
+          <div>
+            <strong>yt-dlp</strong>
+            <p class="muted" id="ytdlp-status">Checking…</p>
+          </div>
+          <button id="ytdlp-btn" class="btn ghost small">Update</button>
+        </div>
+        <div class="tool">
+          <div>
+            <strong>ffmpeg</strong>
+            <p class="muted" id="ffmpeg-status">Checking…</p>
+          </div>
+          <button id="ffmpeg-btn" class="btn ghost small">Install</button>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="cookies-select">Use cookies from browser</label>
+          <select id="cookies-select">
+            <option value="">Don't use cookies</option>
+          </select>
+          <p class="hint">If YouTube asks you to “sign in to confirm you're not a bot” or a video is age-restricted, pick a browser where you are signed in to YouTube. Close the browser first if it's Chrome/Edge.</p>
+        </div>
+        <p class="hint">yt-dlp is updated automatically every few days to keep up with YouTube changes.</p>
+      </div>
+    </div>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+  </body>
+</html>
