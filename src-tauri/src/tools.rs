@@ -175,8 +175,9 @@ pub async fn install_ffmpeg(app: &AppHandle) -> Result<ToolStatus, String> {
             let mut extracted = 0;
             for i in 0..archive.len() {
                 let mut entry = archive.by_index(i).map_err(|e| e.to_string())?;
+                let entry_name = entry.name().map_err(|e| e.to_string())?;
                 // Only fixed, known file names are ever written: no path traversal possible.
-                let Some(name) = ytd_core::tools::is_wanted_ffmpeg_entry(entry.name()) else {
+                let Some(name) = ytd_core::tools::is_wanted_ffmpeg_entry(&entry_name) else {
                     continue;
                 };
                 let mut out = std::fs::File::create(dir.join(name)).map_err(|e| e.to_string())?;
