@@ -64,6 +64,10 @@ kbd {
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; letter-spacing: 0.2px; }
 .brand-logo { width: 26px; height: 26px; stroke: none; }
 .brand-logo path, .brand-logo rect { stroke: none; }
+.brand { flex-wrap: wrap; }
+.app-version { color: var(--muted); font-size: 12px; font-weight: 400; }
+.update-badge { color: var(--success); }
+.update-badge:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 
 main { max-width: 1240px; margin: 0 auto; padding: 4px 28px 40px; display: flex; flex-direction: column; gap: 20px; }
 
@@ -245,7 +249,6 @@ option { background: #1a1a24; }
 #download-btn svg { width: 20px; height: 20px; stroke-width: 2.2; }
 
 /* ---------- Downloads ---------- */
-.downloads h3 { margin: 6px 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); }
 #download-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .dl-item { display: grid; grid-template-columns: 96px 1fr auto; gap: 14px; align-items: center; padding: 12px; }
 .dl-thumb { width: 96px; aspect-ratio: 16 / 9; border-radius: 8px; object-fit: cover; background: #111; }

@@ -25,6 +25,13 @@ With a handle focused, `←`/`→` nudge it by 1 s (`Shift` = 0.1 s).
 
 On first launch the app offers to install **yt-dlp** and **ffmpeg** into `%LOCALAPPDATA%\com.ericsamson.ytdownloader\bin`. You can also put `yt-dlp.exe` / `ffmpeg.exe` next to the app or on your `PATH`.
 
+The installed app version appears beside the app name and in **Settings**. Once
+at startup, the app contacts GitHub's public releases API to check for a newer
+stable version. An **Update available** badge and persistent banner link to the
+release page; nothing is installed automatically. You can also use **Settings →
+Check for updates**. Offline, rate-limit, and other check errors appear in
+Settings and do not interrupt downloads.
+
 ## Developing in VS Code
 
 ### Prerequisites (Windows)

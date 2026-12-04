@@ -9,6 +9,7 @@ import {
   ratioFromTime,
   timeFromRatio,
 } from "./timeline.js";
+import { initAppUpdates } from "./updates.js";
 
 const tauri = window.__TAURI__;
 const invoke = (cmd, args) => tauri.core.invoke(cmd, args);
@@ -686,6 +687,7 @@ $("download-btn").addEventListener("click", async () => {
 async function init() {
   renderFolder();
   renderFormats();
+  void initAppUpdates(invoke, toast);
   try {
     await refreshEnv();
     renderBrowsers();

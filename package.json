@@ -1,7 +1,7 @@
 {
   "name": "yt-downloader",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "scripts": {
     "dev": "tauri dev",
@@ -11,6 +11,6 @@
     "test": "node --test \"ui/tests/*.test.js\""
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.13.0"
+    "@tauri-apps/cli": "^2.12.6"
   }
 }

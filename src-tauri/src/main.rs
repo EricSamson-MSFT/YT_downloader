@@ -5,6 +5,7 @@ mod download;
 mod tools;
 
 use std::path::PathBuf;
+use std::time::Duration;
 
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
@@ -15,6 +16,39 @@ use ytd_core::{DownloadRequest, VideoInfo};
 
 use download::Downloads;
 use tools::ToolStatus;
+
+const RELEASE_PAGE: &str = "https://github.com/EricSamson-MSFT/YT_downloader/releases/latest";
+
+#[tauri::command]
+fn get_app_version(app: AppHandle) -> String {
+    app.package_info().version.to_string()
+}
+
+#[tauri::command]
+async fn check_app_update(app: AppHandle) -> Result<ytd_core::release::ReleaseStatus, String> {
+    let response = reqwest::Client::builder()
+        .user_agent(concat!("YT-Downloader/", env!("CARGO_PKG_VERSION")))
+        .timeout(Duration::from_secs(15))
+        .build()
+        .map_err(|e| format!("Could not create update client: {e}"))?
+        .get("https://api.github.com/repos/EricSamson-MSFT/YT_downloader/releases/latest")
+        .header("Accept", "application/vnd.github+json")
+        .send()
+        .await
+        .and_then(reqwest::Response::error_for_status)
+        .map_err(|e| format!("Could not check GitHub for updates: {e}"))?
+        .text()
+        .await
+        .map_err(|e| format!("Could not read the release response: {e}"))?;
+    ytd_core::release::ReleaseStatus::from_json(&response, &app.package_info().version.to_string())
+}
+
+#[tauri::command]
+fn open_release_page(app: AppHandle) -> Result<(), String> {
+    app.opener()
+        .open_url(RELEASE_PAGE, None::<&str>)
+        .map_err(|e| format!("Could not open the release page: {e}"))
+}
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -145,6 +179,9 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .manage(Downloads::default())
         .invoke_handler(tauri::generate_handler![
+            get_app_version,
+            check_app_update,
+            open_release_page,
             get_environment,
             install_ytdlp,
             install_ffmpeg,

@@ -7,6 +7,7 @@
 pub mod format;
 pub mod info;
 pub mod progress;
+pub mod release;
 pub mod request;
 pub mod timecode;
 pub mod tools;
