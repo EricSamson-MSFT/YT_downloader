@@ -40,7 +40,9 @@ pub fn parse_line(line: &str) -> OutputLine {
 
     if let Some(rest) = trimmed.strip_prefix(FILE_MARKER) {
         if let Some(path) = rest.strip_prefix(' ') {
-            return OutputLine::File(path.trim().to_string());
+            if let Ok(path) = serde_json::from_str::<String>(path) {
+                return OutputLine::File(path);
+            }
         }
     }
 
@@ -105,9 +107,21 @@ mod tests {
     #[test]
     fn parses_file_line_with_spaces() {
         assert_eq!(
-            parse_line("ytd-file C:\\Users\\me\\Downloads\\My video [abc].mp4\r\n"),
+            parse_line("ytd-file \"C:\\\\Users\\\\me\\\\Downloads\\\\My video [abc].mp4\"\r\n"),
             OutputLine::File("C:\\Users\\me\\Downloads\\My video [abc].mp4".into())
         );
+    }
+
+    #[test]
+    fn decodes_ascii_escaped_unicode_file_paths() {
+        assert_eq!(
+            parse_line(
+                r#"ytd-file "C:\\Users\\Andr\u00e9\\L\u2019\u00e9t\u00e9 \ud83c\udfb5.mp4""#
+            ),
+            OutputLine::File("C:\\Users\\Andr\u{e9}\\L\u{2019}\u{e9}t\u{e9} \u{1f3b5}.mp4".into())
+        );
+        let invalid = r#"ytd-file "C:\\preview\\incomplete"#;
+        assert_eq!(parse_line(invalid), OutputLine::Other(invalid.into()));
     }
 
     #[test]

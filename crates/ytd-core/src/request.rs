@@ -120,7 +120,8 @@ impl DownloadRequest {
              %(progress.total_bytes_estimate)s %(progress.speed)s %(progress.eta)s"
         ));
         args.push("--print".into());
-        args.push(format!("after_move:{FILE_MARKER} %(filepath)s"));
+        // JSON's ASCII escapes preserve paths across Windows console encodings.
+        args.push(format!("after_move:{FILE_MARKER} %(filepath)j"));
 
         args.push("-P".into());
         args.push(self.output_dir.to_string_lossy().into_owned());

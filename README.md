@@ -41,7 +41,9 @@ downloads the full low-resolution video before playback; it can take time and
 uses temporary disk space. Progress and cancellation are shown below the player.
 Preview files are separate from your downloads and kept for the app session.
 Live streams cannot use local previews. If preparation fails, the error is shown
-and downloading and manual section selection remain available.
+and downloading and manual section selection remain available. File paths are
+reported with encoding-safe escaping so accented video titles and Windows account
+names are preserved.
 
 ## Developing in VS Code
 

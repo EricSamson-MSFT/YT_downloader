@@ -217,4 +217,31 @@ mod tests {
             serde_json::json!({"kind": "done", "id": 3, "file": "a.mp4"})
         );
     }
+
+    #[test]
+    fn reported_unicode_preview_path_resolves_to_the_created_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("L'\u{e9}t\u{e9} [preview].mp4");
+        std::fs::write(&path, b"preview").unwrap();
+        let encoded: String = path
+            .to_str()
+            .unwrap()
+            .encode_utf16()
+            .map(|unit| format!("\\u{unit:04x}"))
+            .collect();
+        let stdout = format!("{} \"{encoded}\"\r\n", ytd_core::request::FILE_MARKER);
+        assert!(stdout.is_ascii());
+        let mut reported = None;
+        for_each_line(stdout.as_bytes(), |line| {
+            if let OutputLine::File(path) = parse_line(&line) {
+                reported = Some(path);
+            }
+        });
+        assert_eq!(
+            Path::new(&reported.expect("final file path"))
+                .canonicalize()
+                .unwrap(),
+            path.canonicalize().unwrap()
+        );
+    }
 }

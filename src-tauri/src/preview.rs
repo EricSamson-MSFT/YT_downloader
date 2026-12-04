@@ -26,7 +26,7 @@ impl Previews {
     fn file(&self, path: &str) -> Result<String, String> {
         let path = Path::new(path)
             .canonicalize()
-            .map_err(|e| format!("Could not read the preview file: {e}"))?;
+            .map_err(|e| format!("Could not read the preview file {path:?}: {e}"))?;
         let owned = self.0.lock().unwrap().iter().any(|(_, dir)| {
             dir.path()
                 .canonicalize()
