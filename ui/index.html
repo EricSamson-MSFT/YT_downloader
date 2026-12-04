@@ -73,10 +73,16 @@
           <div class="player glass">
             <video id="video" preload="metadata" playsinline></video>
             <img id="poster" alt="" hidden />
-            <div id="player-note" class="player-note" hidden>Preview unavailable for this video. You can still set the section with the timeline or the time fields.</div>
+            <div id="player-note" class="player-note" hidden></div>
             <button id="big-play" class="big-play" aria-label="Play">
               <svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg>
             </button>
+          </div>
+
+          <div class="preview-controls">
+            <span id="preview-status" class="hint">Preview not loaded.</span>
+            <button id="prepare-preview" class="btn ghost small">Prepare local preview</button>
+            <button id="cancel-preview" class="btn ghost small" hidden>Cancel preview</button>
           </div>
 
           <div class="timeline-card glass">

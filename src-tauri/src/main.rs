@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod download;
+mod preview;
 mod tools;
 
 use std::path::PathBuf;
@@ -178,6 +179,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(Downloads::default())
+        .manage(preview::Previews::default())
         .invoke_handler(tauri::generate_handler![
             get_app_version,
             check_app_update,
@@ -186,12 +188,20 @@ fn main() {
             install_ytdlp,
             install_ffmpeg,
             fetch_info,
+            preview::start_preview,
+            preview::preview_file,
             start_download,
             cancel_download,
             pick_folder,
             reveal_file,
             open_folder,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running YT Downloader");
+        .build(tauri::generate_context!())
+        .expect("error while building YT Downloader")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                app.state::<preview::Previews>()
+                    .cleanup(&app.state::<Downloads>());
+            }
+        });
 }

@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -83,6 +83,15 @@ impl Downloads {
             .to_args(ffmpeg.as_deref().and_then(Path::parent))
             .map_err(|e| e.to_string())?;
 
+        self.start_with_args(app, ytdlp, args)
+    }
+
+    pub fn start_with_args(
+        &self,
+        app: AppHandle,
+        ytdlp: PathBuf,
+        args: Vec<String>,
+    ) -> Result<u64, String> {
         let mut child: Child = tools::command(&ytdlp)
             .args(&args)
             .stdin(Stdio::null())

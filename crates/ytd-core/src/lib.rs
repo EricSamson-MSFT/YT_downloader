@@ -6,6 +6,7 @@
 
 pub mod format;
 pub mod info;
+pub mod preview;
 pub mod progress;
 pub mod release;
 pub mod request;

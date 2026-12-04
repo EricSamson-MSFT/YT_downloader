@@ -10,6 +10,7 @@ import {
   timeFromRatio,
 } from "./timeline.js";
 import { initAppUpdates } from "./updates.js";
+import { createPreviewController } from "./preview.js";
 
 const tauri = window.__TAURI__;
 const invoke = (cmd, args) => tauri.core.invoke(cmd, args);
@@ -56,7 +57,35 @@ const state = {
 };
 
 const video = $("video");
-const hasPreview = () => !!state.info?.previewUrl && !video.error;
+const hasPreview = () => !video.hidden && !!video.getAttribute("src") && !video.error;
+let localPreviewAttempted = false;
+const previewController = createPreviewController({
+  invoke,
+  toast,
+  setSource(path) {
+    usePreviewSource(tauri.core.convertFileSrc(path));
+  },
+  showMessage(message) {
+    $("preview-status").textContent = message;
+    if (video.hidden) $("player-note").textContent = message;
+  },
+  setBusy(busy) {
+    $("prepare-preview").disabled = busy;
+    $("cancel-preview").hidden = !busy;
+  },
+  onId(id) {
+    for (const payload of pending.get(id) || []) previewController.handleEvent(payload);
+    pending.delete(id);
+  },
+});
+
+function prepareLocalPreview() {
+  localPreviewAttempted = true;
+  return previewController.prepare();
+}
+
+$("prepare-preview").addEventListener("click", prepareLocalPreview);
+$("cancel-preview").addEventListener("click", () => previewController.cancel());
 
 /* ---------------- Toasts ---------------- */
 let toastTimer;
@@ -198,6 +227,8 @@ async function loadVideo(url) {
 }
 
 function showVideo(url, info) {
+  previewController.reset(info, url, state.cookies);
+  localPreviewAttempted = false;
   state.url = url;
   state.info = info;
   state.duration = info.duration || 0;
@@ -217,32 +248,61 @@ function showVideo(url, info) {
 
   video.pause();
   video.removeAttribute("src");
+  $("preview-status").textContent = "Loading preview...";
+  $("play-btn").disabled = true;
+  $("preview-sel").disabled = true;
+  $("prepare-preview").disabled = false;
   if (info.previewUrl) {
-    video.src = info.previewUrl;
-    video.poster = info.thumbnail || "";
-    video.hidden = false;
-    $("poster").hidden = true;
-    $("player-note").hidden = true;
-    $("big-play").hidden = false;
+    usePreviewSource(info.previewUrl);
   } else {
     showPosterFallback();
+    void prepareLocalPreview();
   }
-  video.load();
 
   renderQualities();
   renderAll();
 }
 
+function usePreviewSource(source) {
+  video.pause();
+  video.src = source;
+  video.poster = state.info?.thumbnail || "";
+  video.hidden = false;
+  $("poster").hidden = true;
+  $("player-note").hidden = true;
+  $("big-play").hidden = false;
+  video.load();
+}
+
 function showPosterFallback() {
+  video.pause();
   video.hidden = true;
+  $("play-btn").disabled = true;
+  $("preview-sel").disabled = true;
   $("big-play").hidden = true;
   $("poster").hidden = !state.info?.thumbnail;
   if (state.info?.thumbnail) $("poster").src = state.info.thumbnail;
   $("player-note").hidden = false;
+  $("player-note").textContent = "The remote preview stream is unavailable. Preparing a local preview with audio...";
 }
 
 video.addEventListener("error", () => {
-  if (state.info?.previewUrl) showPosterFallback();
+  if (!state.info || !video.getAttribute("src")) return;
+  const code = video.error?.code;
+  console.error(`Preview media error ${code}: ${video.error?.message || "unknown error"}`);
+  showPosterFallback();
+  if (!localPreviewAttempted) void prepareLocalPreview();
+  else {
+    const message = `The preview could not be played (media error ${code}). Try preparing it again or select times manually.`;
+    $("preview-status").textContent = message;
+    $("player-note").textContent = message;
+    toast(message, { error: true });
+  }
+});
+video.addEventListener("canplay", () => {
+  $("play-btn").disabled = false;
+  $("preview-sel").disabled = false;
+  if (!localPreviewAttempted) $("preview-status").textContent = "Streaming preview ready.";
 });
 video.addEventListener("loadedmetadata", () => {
   if (!state.duration && Number.isFinite(video.duration)) {
@@ -284,7 +344,7 @@ function seek(time) {
 function togglePlay() {
   if (!hasPreview()) return;
   state.previewUntil = null;
-  if (video.paused) video.play().catch(() => {});
+  if (video.paused) video.play().catch(reportPlaybackError);
   else video.pause();
 }
 
@@ -292,7 +352,12 @@ function previewSelection() {
   if (!hasPreview()) return;
   seek(state.start);
   state.previewUntil = state.end;
-  video.play().catch(() => {});
+  video.play().catch(reportPlaybackError);
+}
+
+function reportPlaybackError(err) {
+  if (err.name === "AbortError") return;
+  toast(`Could not play preview: ${err.message}`, { error: true });
 }
 
 function tick() {
@@ -612,6 +677,7 @@ function finishItem(item, cls, message) {
 listen("download-event", ({ payload }) => handleDownloadEvent(payload));
 
 function handleDownloadEvent(payload) {
+  if (previewController.handleEvent(payload)) return;
   const item = items.get(payload.id);
   if (!item) {
     if (!pending.has(payload.id)) pending.set(payload.id, []);

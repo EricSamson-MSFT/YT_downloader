@@ -32,6 +32,17 @@ release page; nothing is installed automatically. You can also use **Settings â†
 Check for updates**. Offline, rate-limit, and other check errors appear in
 Settings and do not interrupt downloads.
 
+### Video previews
+
+If YouTube does not provide a playable combined stream, the app automatically
+prepares a temporary MP4 preview with audio using yt-dlp and ffmpeg (up to 480p,
+H.264/AAC). **Prepare local preview** also lets you retry manually. Preparation
+downloads the full low-resolution video before playback; it can take time and
+uses temporary disk space. Progress and cancellation are shown below the player.
+Preview files are separate from your downloads and kept for the app session.
+Live streams cannot use local previews. If preparation fails, the error is shown
+and downloading and manual section selection remain available.
+
 ## Developing in VS Code
 
 ### Prerequisites (Windows)
