@@ -46,6 +46,21 @@ test("starting a preview twice does not spawn duplicate jobs", async () => {
   assert.equal(f.calls.filter((call) => call.cmd === "start_preview").length, 1);
 });
 
+test("loading metadata does not start a preview and stream stages have distinct messages", async () => {
+  const f = fixture();
+  assert.equal(f.calls.length, 0);
+  await f.controller.prepare();
+  for (const [media, label] of [["video", "video"], ["audio", "audio"]]) {
+    f.controller.handleEvent({ id: 7, kind: "progress", progress: { percent: 50, media } });
+    assert.match(f.messages.at(-1), new RegExp(`preview ${label}: 50%`));
+    f.controller.handleEvent({ id: 7, kind: "progress", progress: { percent: 100, media } });
+    assert.match(f.messages.at(-1), new RegExp(`Preview ${label} downloaded`));
+    assert.doesNotMatch(f.messages.at(-1), /Merging/);
+  }
+  f.controller.handleEvent({ id: 7, kind: "progress", progress: { processing: true } });
+  assert.match(f.messages.at(-1), /Merging and finalizing/);
+});
+
 test("switching videos cancels pending startup and ignores the old completion", async () => {
   let resolveStart;
   const f = fixture((cmd) => cmd === "start_preview"

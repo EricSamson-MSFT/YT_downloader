@@ -84,8 +84,17 @@ function prepareLocalPreview() {
   return previewController.prepare();
 }
 
-$("prepare-preview").addEventListener("click", prepareLocalPreview);
-$("cancel-preview").addEventListener("click", () => previewController.cancel());
+$("prepare-preview").addEventListener("click", () => {
+  $("preview-status").textContent = "Loading preview...";
+  if (state.info?.previewUrl && !localPreviewAttempted) usePreviewSource(state.info.previewUrl);
+  else void prepareLocalPreview();
+});
+$("cancel-preview").addEventListener("click", () => {
+  previewController.cancel();
+  video.removeAttribute("src");
+  video.load();
+  showPosterFallback("Preview cancelled. You can retry or select times manually.");
+});
 
 /* ---------------- Toasts ---------------- */
 let toastTimer;
@@ -242,22 +251,18 @@ function showVideo(url, info) {
   $("editor").hidden = false;
   $("video-title").textContent = info.title;
   $("video-title").title = info.title;
+  $("file-name").value = "";
   $("video-sub").textContent = [info.uploader, info.duration ? formatTime(info.duration) : info.isLive ? "Live" : null]
     .filter(Boolean)
     .join(" · ");
 
   video.pause();
   video.removeAttribute("src");
-  $("preview-status").textContent = "Loading preview...";
-  $("play-btn").disabled = true;
-  $("preview-sel").disabled = true;
+  video.load();
+  const message = "Preview is optional. Click Prepare preview when needed, or download without it.";
+  $("preview-status").textContent = message;
   $("prepare-preview").disabled = false;
-  if (info.previewUrl) {
-    usePreviewSource(info.previewUrl);
-  } else {
-    showPosterFallback();
-    void prepareLocalPreview();
-  }
+  showPosterFallback(message);
 
   renderQualities();
   renderAll();
@@ -274,7 +279,7 @@ function usePreviewSource(source) {
   video.load();
 }
 
-function showPosterFallback() {
+function showPosterFallback(message = "The remote preview stream is unavailable. Preparing a local preview with audio...") {
   video.pause();
   video.hidden = true;
   $("play-btn").disabled = true;
@@ -283,7 +288,7 @@ function showPosterFallback() {
   $("poster").hidden = !state.info?.thumbnail;
   if (state.info?.thumbnail) $("poster").src = state.info.thumbnail;
   $("player-note").hidden = false;
-  $("player-note").textContent = "The remote preview stream is unavailable. Preparing a local preview with audio...";
+  $("player-note").textContent = message;
 }
 
 video.addEventListener("error", () => {
@@ -300,6 +305,7 @@ video.addEventListener("error", () => {
   }
 });
 video.addEventListener("canplay", () => {
+  if (!hasPreview()) return;
   $("play-btn").disabled = false;
   $("preview-sel").disabled = false;
   if (!localPreviewAttempted) $("preview-status").textContent = "Streaming preview ready.";
@@ -630,6 +636,22 @@ function renderAll() {
 /* ---------------- Downloads ---------------- */
 const items = new Map();
 const pending = new Map();
+let startingDownload = false;
+let latestDownload = null;
+
+function renderDownloadButton() {
+  $("download-btn").disabled = startingDownload;
+  $("download-btn").lastChild.textContent = startingDownload ? " Starting download..." :
+    [...items.values()].some((item) => !item.finished) ? " Download another" : " Download";
+}
+
+function updateDownloadProgress(id, percent, message) {
+  if (id !== latestDownload) return;
+  $("download-progress-panel").hidden = false;
+  if (percent == null) $("download-progress").removeAttribute("value");
+  else $("download-progress").value = percent;
+  $("download-progress-status").textContent = message;
+}
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -648,20 +670,23 @@ function addDownloadItem(id, info, request) {
   tags.append(el("span", "tag", request.format.toUpperCase()));
   if (request.maxHeight && !AUDIO_FORMATS.has(request.format)) tags.append(el("span", "tag", `${request.maxHeight}p`));
   if (request.section) tags.append(el("span", "tag", `${formatTime(request.section.start)} – ${formatTime(request.section.end)}`));
-  const bar = el("div", "bar indeterminate");
-  bar.append(el("span"));
+  const bar = el("progress", "bar");
+  bar.max = 100;
+  bar.setAttribute("aria-label", `Download progress: ${info.title}`);
   const status = el("div", "dl-status", "Starting…");
-  body.append(el("div", "dl-title", info.title), tags, bar, status);
+  body.append(el("div", "dl-title", request.fileName || info.title), tags, bar, status);
 
   const actions = el("div", "dl-actions");
   const cancel = el("button", "btn ghost small", "Cancel");
-  cancel.addEventListener("click", () => invoke("cancel_download", { id }).catch(() => {}));
+  cancel.addEventListener("click", () => invoke("cancel_download", { id })
+    .catch((err) => toast(`Could not cancel download: ${err}`, { error: true })));
   actions.append(cancel);
 
   li.append(thumb, body, actions);
   $("download-list").prepend(li);
   $("downloads").hidden = false;
   items.set(id, { li, bar, status, actions, cancel });
+  renderDownloadButton();
   // Replay events that arrived before the item existed.
   for (const payload of pending.get(id) || []) handleDownloadEvent(payload);
   pending.delete(id);
@@ -669,9 +694,12 @@ function addDownloadItem(id, info, request) {
 
 function finishItem(item, cls, message) {
   item.li.classList.add(cls);
-  item.bar.classList.remove("indeterminate");
+  item.finished = true;
+  item.bar.value = cls === "done" ? 100 : 0;
+  item.status.setAttribute("role", "status");
   item.status.textContent = message;
   item.cancel.remove();
+  renderDownloadButton();
 }
 
 listen("download-event", ({ payload }) => handleDownloadEvent(payload));
@@ -687,24 +715,24 @@ function handleDownloadEvent(payload) {
   switch (payload.kind) {
     case "progress": {
       const p = payload.progress;
-      const fill = item.bar.firstElementChild;
-      if (p.percent != null) {
-        item.bar.classList.remove("indeterminate");
-        fill.style.width = `${p.percent}%`;
-      } else {
-        item.bar.classList.add("indeterminate");
-      }
+      const percent = p.processing ? null : p.percent;
+      if (percent == null) item.bar.removeAttribute("value");
+      else item.bar.value = percent;
+      const stream = { video: "video", audio: "audio", audioVideo: "audio and video" }[p.media] || "media";
       const parts = [
         p.percent != null ? `${p.percent.toFixed(1)}%` : "Downloading",
         p.totalBytes ? `of ${formatBytes(p.totalBytes)}` : p.downloadedBytes ? formatBytes(p.downloadedBytes) : "",
         formatSpeed(p.speed),
         formatEta(p.eta),
       ];
-      item.status.textContent = p.percent >= 100 ? "Processing…" : parts.filter(Boolean).join(" · ");
+      item.status.textContent = p.processing ? "Merging / converting / finalizing..."
+        : `Downloading ${stream} · ${parts.filter(Boolean).join(" · ")}`;
+      updateDownloadProgress(payload.id, percent, item.status.textContent);
       break;
     }
     case "done": {
       finishItem(item, "done", payload.file ? `Saved · ${payload.file}` : "Done");
+      updateDownloadProgress(payload.id, 100, item.status.textContent);
       item.status.title = payload.file || "";
       if (payload.file) {
         const show = el("button", "btn ghost small", "Show in folder");
@@ -717,15 +745,17 @@ function handleDownloadEvent(payload) {
     }
     case "failed":
       finishItem(item, "failed", payload.message);
+      updateDownloadProgress(payload.id, 0, `Download failed: ${payload.message}`);
       break;
     case "cancelled":
       finishItem(item, "failed", "Cancelled");
+      updateDownloadProgress(payload.id, 0, "Download cancelled.");
       break;
   }
 }
 
 $("download-btn").addEventListener("click", async () => {
-  if (!state.info) return;
+  if (!state.info || startingDownload) return;
   if (!state.outputDir) {
     toast("Choose a folder to save to first.", { error: true });
     return;
@@ -734,6 +764,7 @@ $("download-btn").addEventListener("click", async () => {
   const request = {
     url: state.url,
     outputDir: state.outputDir,
+    fileName: $("file-name").value || null,
     format: state.format,
     maxHeight: audio ? null : Number($("quality-select").value) || null,
     audioBitrate: audio && state.bitrate ? Number(state.bitrate) : null,
@@ -741,11 +772,21 @@ $("download-btn").addEventListener("click", async () => {
     preciseCuts: state.precise,
     cookiesFromBrowser: state.cookies || null,
   };
+  const info = state.info;
+  startingDownload = true;
+  renderDownloadButton();
+  latestDownload = null;
+  updateDownloadProgress(null, null, "Starting download...");
   try {
     const id = await invoke("start_download", { request });
-    addDownloadItem(id, state.info, request);
+    latestDownload = id;
+    addDownloadItem(id, info, request);
   } catch (err) {
+    updateDownloadProgress(null, 0, `Could not start download: ${err}`);
     toast(String(err), { error: true });
+  } finally {
+    startingDownload = false;
+    renderDownloadButton();
   }
 });
 

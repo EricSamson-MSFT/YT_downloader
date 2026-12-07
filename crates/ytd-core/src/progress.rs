@@ -4,6 +4,14 @@ use serde::Serialize;
 
 use crate::request::{FILE_MARKER, PROGRESS_MARKER};
 
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Media {
+    Video,
+    Audio,
+    AudioVideo,
+}
+
 /// A progress update for the stream currently being downloaded.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -16,6 +24,8 @@ pub struct Progress {
     pub eta: Option<u64>,
     /// 0–100, when the total size is known.
     pub percent: Option<f64>,
+    pub media: Option<Media>,
+    pub processing: bool,
 }
 
 /// One classified line of yt-dlp standard output.
@@ -53,6 +63,16 @@ pub fn parse_line(line: &str) -> OutputLine {
         let estimate = number(tokens.next());
         let speed = number(tokens.next());
         let eta = number(tokens.next());
+        let has_codec = |codec: Option<&str>| codec.is_some_and(|c| c != "none" && c != "NA");
+        let video = has_codec(tokens.next());
+        let audio = has_codec(tokens.next());
+        let media = match (video, audio) {
+            (true, true) => Some(Media::AudioVideo),
+            (true, false) => Some(Media::Video),
+            (false, true) => Some(Media::Audio),
+            _ => None,
+        };
+        let processing = tokens.next() == Some("processing");
 
         let total = total.or(estimate).filter(|t| *t > 0.0);
         let percent = match (downloaded, total) {
@@ -65,6 +85,8 @@ pub fn parse_line(line: &str) -> OutputLine {
             speed,
             eta: eta.map(|v| v.round() as u64),
             percent,
+            media,
+            processing,
         });
     }
 
@@ -110,6 +132,30 @@ mod tests {
             parse_line("ytd-file \"C:\\\\Users\\\\me\\\\Downloads\\\\My video [abc].mp4\"\r\n"),
             OutputLine::File("C:\\Users\\me\\Downloads\\My video [abc].mp4".into())
         );
+    }
+
+    #[test]
+    fn distinguishes_streams_and_postprocessing() {
+        for (codecs, expected) in [
+            ("avc1 none downloading", Some(Media::Video)),
+            ("none mp4a downloading", Some(Media::Audio)),
+            ("avc1 mp4a downloading", Some(Media::AudioVideo)),
+        ] {
+            let OutputLine::Progress(p) =
+                parse_line(&format!("ytd-progress 50 100 NA NA NA {codecs}"))
+            else {
+                panic!("expected progress")
+            };
+            assert_eq!(p.media, expected);
+            assert!(!p.processing);
+        }
+        let OutputLine::Progress(p) =
+            parse_line("ytd-progress NA NA NA NA NA none none processing")
+        else {
+            panic!("expected processing")
+        };
+        assert!(p.processing);
+        assert_eq!(p.percent, None);
     }
 
     #[test]

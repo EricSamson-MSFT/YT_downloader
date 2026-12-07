@@ -72,8 +72,10 @@ export function createPreviewController({ invoke, setSource, showMessage, setBus
       if (payload.kind === "progress") {
         const p = payload.progress;
         const amount = p.percent == null ? formatBytes(p.downloadedBytes || 0) : `${p.percent.toFixed(0)}%`;
-        showMessage(p.percent >= 100 ? "Merging preview audio and video..."
-          : `Preparing preview: ${amount} ${formatSpeed(p.speed)}`);
+        const stream = { video: "video", audio: "audio", audioVideo: "audio and video" }[p.media] || "media";
+        showMessage(p.processing ? "Merging and finalizing preview audio and video..."
+          : p.percent >= 100 ? `Preview ${stream} downloaded; waiting for the next stream or finalization...`
+          : `Downloading preview ${stream}: ${amount} ${formatSpeed(p.speed)}`);
       } else {
         job = null;
         setBusy(false);

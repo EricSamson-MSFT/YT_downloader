@@ -80,8 +80,8 @@
           </div>
 
           <div class="preview-controls">
-            <span id="preview-status" class="hint">Preview not loaded.</span>
-            <button id="prepare-preview" class="btn ghost small">Prepare local preview</button>
+            <span id="preview-status" class="hint" role="status">Preview not loaded.</span>
+            <button id="prepare-preview" class="btn ghost small">Prepare preview</button>
             <button id="cancel-preview" class="btn ghost small" hidden>Cancel preview</button>
           </div>
 
@@ -173,6 +173,12 @@
           </div>
 
           <div class="field">
+            <label class="field-label" for="file-name">File name (optional)</label>
+            <input id="file-name" name="fileName" type="text" maxlength="150" aria-describedby="file-name-help" autocomplete="off" spellcheck="false" />
+            <p id="file-name-help" class="hint">Leave blank to use the video title. Enter a name without the extension; the selected format adds it.</p>
+          </div>
+
+          <div class="field">
             <span class="field-label">Save to</span>
             <div class="folder-row">
               <span id="folder-path" class="folder-path" title=""></span>
@@ -184,6 +190,10 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>
             Download
           </button>
+          <div id="download-progress-panel" hidden>
+            <progress id="download-progress" max="100" aria-label="Latest download progress"></progress>
+            <p id="download-progress-status" class="hint" role="status"></p>
+          </div>
         </aside>
       </section>
 

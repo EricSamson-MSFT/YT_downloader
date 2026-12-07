@@ -10,13 +10,17 @@ A simple, elegant and efficient YouTube downloader for Windows, written in **Rus
 
 ## Using the app
 
-1. Paste a link. The video loads in the preview player.
+1. Paste a link to load video information. Preview is optional: click **Prepare preview** only when you want to watch or select a section visually.
 2. *(Optional)* Pick a section:
    - **Drag** across the timeline to select a range, or drag the white start/end handles.
    - **Click** the timeline to seek, then press **⟦ Set start** / **Set end ⟧** (or `I` / `O`).
    - Type exact times in the *Start* / *End* fields (`1:23`, `1:02:03.5`, `95`, …).
    - **▶ Preview selection** (`P`) plays exactly the selected section; **Reset** (`R`) selects everything.
 3. Choose a format, a quality and the destination folder, then click **Download**.
+   You can enter an optional **File name** without its extension; leave it blank
+   to keep the video title. Download progress is shown beside the button and in
+   the activity list, including processing. The button is disabled while a job
+   starts, then **Download another** allows parallel downloads.
 
 Keyboard: `Space`/`K` play/pause · `←`/`→` seek 5 s (`Shift` = 1 s) · `I`/`O` set start/end · `P` preview selection · `R` reset.
 With a handle focused, `←`/`→` nudge it by 1 s (`Shift` = 0.1 s).
@@ -34,11 +38,14 @@ Settings and do not interrupt downloads.
 
 ### Video previews
 
-If YouTube does not provide a playable combined stream, the app automatically
+Previews are manual by default; loading a link never downloads preview media.
+Click **Prepare preview** to use a combined stream when available.
+If YouTube does not provide a playable combined stream, the app
 prepares a temporary MP4 preview with audio using yt-dlp and ffmpeg (up to 480p,
-H.264/AAC). **Prepare local preview** also lets you retry manually. Preparation
+H.264/AAC). **Prepare preview** also lets you retry manually. Preparation
 downloads the full low-resolution video before playback; it can take time and
-uses temporary disk space. Progress and cancellation are shown below the player.
+uses temporary disk space. Progress identifies video, audio, and merging/finalization
+separately; cancellation is shown below the player.
 Preview files are separate from your downloads and kept for the app session.
 Live streams cannot use local previews. If preparation fails, the error is shown
 and downloading and manual section selection remain available. File paths are

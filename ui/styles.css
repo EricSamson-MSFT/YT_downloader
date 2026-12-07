@@ -249,6 +249,10 @@ option { background: #1a1a24; }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left;
 }
 #download-btn svg { width: 20px; height: 20px; stroke-width: 2.2; }
+#file-name { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--text); font: inherit; }
+#file-name:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#download-progress { width: 100%; accent-color: var(--accent); }
+#download-progress-status { overflow-wrap: anywhere; margin-top: 6px; }
 
 /* ---------- Downloads ---------- */
 #download-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -258,13 +262,10 @@ option { background: #1a1a24; }
 .dl-title { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dl-tags { display: flex; gap: 6px; flex-wrap: wrap; }
 .tag { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--panel-strong); color: var(--muted); border: 1px solid var(--border); }
-.bar { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
-.bar > span { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 3px; transition: width 0.25s; }
-.bar.indeterminate > span { width: 35%; animation: indeterminate 1.3s ease-in-out infinite; }
-@keyframes indeterminate { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+.bar { width: 100%; accent-color: var(--accent); }
 .dl-status { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dl-item.done .bar > span { background: var(--success); width: 100%; }
-.dl-item.failed .bar > span { background: var(--danger); width: 100%; }
+.dl-item.done .bar { accent-color: var(--success); }
+.dl-item.failed .bar { accent-color: var(--danger); }
 .dl-item.failed .dl-status { color: var(--danger); white-space: normal; }
 .dl-actions { display: flex; gap: 6px; }
 

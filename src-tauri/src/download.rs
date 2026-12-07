@@ -55,6 +55,15 @@ fn for_each_line(reader: impl Read, mut f: impl FnMut(String)) {
     }
 }
 
+fn read_stderr(reader: impl Read, mut on_progress: impl FnMut(Progress)) -> Vec<String> {
+    let mut lines = Vec::new();
+    for_each_line(reader, |line| match parse_line(&line) {
+        OutputLine::Progress(progress) => on_progress(progress),
+        _ => lines.push(line),
+    });
+    lines
+}
+
 /// Picks the most useful message out of yt-dlp's stderr.
 pub fn error_message(stderr: &[String], fallback: &str) -> String {
     let errors: Vec<&str> = stderr
@@ -113,10 +122,12 @@ impl Downloads {
         let stdout = child.stdout.take().expect("stdout is piped");
         let stderr = child.stderr.take().expect("stderr is piped");
         std::thread::spawn(move || {
+            let progress_app = app.clone();
             let stderr_thread = std::thread::spawn(move || {
-                let mut lines = Vec::new();
-                for_each_line(stderr, |line| lines.push(line));
-                lines
+                // yt-dlp directs screen/progress output to stderr when --print is used.
+                read_stderr(stderr, |progress| {
+                    let _ = progress_app.emit(EVENT, DownloadEvent::Progress { id, progress });
+                })
             });
 
             let mut file = None;
@@ -216,6 +227,19 @@ mod tests {
             json,
             serde_json::json!({"kind": "done", "id": 3, "file": "a.mp4"})
         );
+    }
+
+    #[test]
+    fn stderr_progress_is_forwarded_without_losing_errors() {
+        let mut progress = Vec::new();
+        let stderr = b"ytd-progress 50 100 NA 1024 5 avc1 none downloading\r\n\
+                       ytd-progress NA NA NA NA NA none none processing\r\n\
+                       ERROR: Failed to merge\n";
+        let errors = read_stderr(&stderr[..], |p| progress.push(p));
+        assert_eq!(progress.len(), 2);
+        assert_eq!(progress[0].percent, Some(50.0));
+        assert!(progress[1].processing);
+        assert_eq!(error_message(&errors, "fallback"), "Failed to merge");
     }
 
     #[test]

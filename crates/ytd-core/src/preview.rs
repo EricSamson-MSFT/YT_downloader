@@ -13,6 +13,7 @@ pub fn preview_args(
     let request = DownloadRequest {
         url,
         output_dir: output_dir.to_path_buf(),
+        file_name: None,
         format: OutputFormat::Mp4,
         max_height: Some(480),
         audio_bitrate: None,

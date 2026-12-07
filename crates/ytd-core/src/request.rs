@@ -59,6 +59,9 @@ impl Section {
 pub struct DownloadRequest {
     pub url: String,
     pub output_dir: PathBuf,
+    /// Optional filename stem; the selected format supplies the extension.
+    #[serde(default)]
+    pub file_name: Option<String>,
     pub format: OutputFormat,
     /// Maximum video height (e.g. 1080). `None` = best available.
     #[serde(default)]
@@ -91,6 +94,48 @@ impl DownloadRequest {
     /// Builds the argument list for `yt-dlp` (excluding the program itself).
     pub fn to_args(&self, ffmpeg_location: Option<&Path>) -> Result<Vec<String>> {
         validate_url(&self.url)?;
+        if let Some(name) = &self.file_name {
+            let device = name
+                .split('.')
+                .next()
+                .unwrap_or("")
+                .trim_end()
+                .to_ascii_uppercase();
+            let reserved = matches!(
+                device.as_str(),
+                "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+            ) || ["COM", "LPT"].iter().any(|prefix| {
+                device.strip_prefix(prefix).is_some_and(|n| {
+                    matches!(
+                        n,
+                        "1" | "2"
+                            | "3"
+                            | "4"
+                            | "5"
+                            | "6"
+                            | "7"
+                            | "8"
+                            | "9"
+                            | "\u{b9}"
+                            | "\u{b2}"
+                            | "\u{b3}"
+                    )
+                })
+            });
+            if name.trim().is_empty()
+                || name != name.trim()
+                || name.ends_with('.')
+                || name.encode_utf16().count() > 150
+                || name
+                    .chars()
+                    .any(|c| c.is_control() || "<>:\"/\\|?*".contains(c))
+                || reserved
+            {
+                return Err(Error::InvalidOption(
+                    "Use a filename of 1-150 characters without path separators, Windows reserved names, or <>:\"/\\|?*; do not end it with a dot or space.".into(),
+                ));
+            }
+        }
         if let Some(section) = &self.section {
             section.validate()?;
         }
@@ -117,7 +162,12 @@ impl DownloadRequest {
         ]);
         args.push(format!(
             "download:{PROGRESS_MARKER} %(progress.downloaded_bytes)s %(progress.total_bytes)s \
-             %(progress.total_bytes_estimate)s %(progress.speed)s %(progress.eta)s"
+             %(progress.total_bytes_estimate)s %(progress.speed)s %(progress.eta)s \
+             %(info.vcodec)s %(info.acodec)s downloading"
+        ));
+        args.push("--progress-template".into());
+        args.push(format!(
+            "postprocess:{PROGRESS_MARKER} NA NA NA NA NA none none processing"
         ));
         args.push("--print".into());
         // JSON's ASCII escapes preserve paths across Windows console encodings.
@@ -127,7 +177,10 @@ impl DownloadRequest {
         args.push(self.output_dir.to_string_lossy().into_owned());
         let suffix = self.section.map(|s| s.file_suffix()).unwrap_or_default();
         args.push("-o".into());
-        args.push(format!("%(title).150B [%(id)s]{suffix}.%(ext)s"));
+        args.push(match &self.file_name {
+            Some(name) => format!("{}.%(ext)s", name.replace('%', "%%").replace('$', "$$")),
+            None => format!("%(title).150B [%(id)s]{suffix}.%(ext)s"),
+        });
 
         let fmt = self.format;
         args.push("-f".into());
@@ -188,6 +241,7 @@ mod tests {
         DownloadRequest {
             url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ".into(),
             output_dir: PathBuf::from("C:/Users/me/Downloads"),
+            file_name: None,
             format,
             max_height: None,
             audio_bitrate: None,
@@ -238,6 +292,45 @@ mod tests {
         flac.audio_bitrate = Some(192);
         let args = flac.to_args(None).unwrap();
         assert_eq!(value_after(&args, "--audio-quality"), Some("0"));
+    }
+
+    #[test]
+    fn custom_filename_is_literal_and_format_supplies_extension() {
+        let mut req = request(OutputFormat::Mp4);
+        req.file_name = Some("L'\u{e9}t\u{e9} 100% %(title)s $HOME".into());
+        assert_eq!(
+            value_after(&req.to_args(None).unwrap(), "-o"),
+            Some("L'\u{e9}t\u{e9} 100%% %%(title)s $$HOME.%(ext)s")
+        );
+        req.format = OutputFormat::Mp3;
+        assert_eq!(
+            value_after(&req.to_args(None).unwrap(), "--audio-format"),
+            Some("mp3")
+        );
+    }
+
+    #[test]
+    fn rejects_unsafe_custom_filenames() {
+        let mut req = request(OutputFormat::Mp4);
+        for name in [
+            "",
+            " ",
+            "../escape",
+            "C:\\escape",
+            "a:b",
+            "NUL",
+            "con.txt",
+            "LPT1",
+            "COM\u{b9}",
+            "end.",
+            "end ",
+            "bad\nname",
+        ] {
+            req.file_name = Some(name.into());
+            assert!(req.to_args(None).is_err(), "{name:?}");
+        }
+        req.file_name = Some("a".repeat(151));
+        assert!(req.to_args(None).is_err());
     }
 
     #[test]
