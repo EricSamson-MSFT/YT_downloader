@@ -34,6 +34,8 @@ pub enum OutputLine {
     Progress(Progress),
     /// Final path of the produced file.
     File(String),
+    /// Nominal frame rate reported for the actual selected preview stream.
+    FrameRate(f64),
     Other(String),
 }
 
@@ -47,6 +49,17 @@ fn number(token: Option<&str>) -> Option<f64> {
 pub fn parse_line(line: &str) -> OutputLine {
     let line = line.trim_end_matches(['\r', '\n']);
     let trimmed = line.trim_start();
+
+    if let Some(value) = trimmed
+        .strip_prefix(crate::preview::FPS_MARKER)
+        .and_then(|v| v.strip_prefix(' '))
+    {
+        if let Ok(fps) = serde_json::from_str::<f64>(value) {
+            if fps.is_finite() && fps > 0.0 {
+                return OutputLine::FrameRate(fps);
+            }
+        }
+    }
 
     if let Some(rest) = trimmed.strip_prefix(FILE_MARKER) {
         if let Some(path) = rest.strip_prefix(' ') {
@@ -176,5 +189,17 @@ mod tests {
             parse_line("[Merger] Merging formats"),
             OutputLine::Other("[Merger] Merging formats".into())
         );
+    }
+
+    #[test]
+    fn parses_preview_frame_rate_without_guessing_missing_values() {
+        assert_eq!(
+            parse_line("ytd-preview-fps 29.97002997002997\r\n"),
+            OutputLine::FrameRate(29.97002997002997)
+        );
+        for value in ["NA", "null", "0", "-1", "\"30\"", "NaN"] {
+            let line = format!("ytd-preview-fps {value}");
+            assert_eq!(parse_line(&line), OutputLine::Other(line));
+        }
     }
 }

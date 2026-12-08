@@ -3,6 +3,9 @@ export function initAppearance(toast, root = document, host = window) {
   const theme = root.getElementById("theme-select");
   const background = root.getElementById("background-color");
   const reset = root.getElementById("background-reset");
+  const hex = root.getElementById("background-hex");
+  const apply = root.getElementById("background-apply");
+  const status = root.getElementById("background-value");
   const system = host.matchMedia("(prefers-color-scheme: dark)");
   const meta = root.querySelector('meta[name="color-scheme"]');
 
@@ -11,7 +14,10 @@ export function initAppearance(toast, root = document, host = window) {
     theme.options[0].textContent = `System (currently ${system.matches ? "dark" : "light"})`;
     background.value = html.style.getPropertyValue("--custom-bg") ||
       (theme.value === "dark" || (theme.value === "system" && system.matches) ? "#0b0b12" : "#f3f4f8");
+    hex.value = background.value;
+    hex.removeAttribute("aria-invalid");
     reset.disabled = html.dataset.background !== "custom";
+    status.textContent = reset.disabled ? "Using the theme background." : `Custom page background: ${background.value}`;
   }
 
   function persist(key, value) {
@@ -37,6 +43,26 @@ export function initAppearance(toast, root = document, host = window) {
     render();
   });
   background.addEventListener("change", () => persist("background-color", background.value));
+  function applyHex() {
+    const color = hex.value.trim();
+    if (!/^#[0-9a-f]{6}$/i.test(color)) {
+      hex.setAttribute("aria-invalid", "true");
+      toast("Enter a color as #RRGGBB, for example #245680.", { error: true });
+      hex.focus();
+      return;
+    }
+    host.ytdAppearance.setBackground(color);
+    persist("background-color", color);
+    render();
+  }
+  apply.addEventListener("click", applyHex);
+  hex.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.isComposing) {
+      event.preventDefault();
+      applyHex();
+    }
+  });
+  hex.addEventListener("input", () => hex.removeAttribute("aria-invalid"));
   reset.addEventListener("click", () => {
     host.ytdAppearance.setBackground(null);
     persist("background-color", null);

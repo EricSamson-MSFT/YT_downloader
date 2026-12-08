@@ -5,6 +5,7 @@ import {
   formatTime,
   isFullRange,
   normalizeRange,
+  nudgeTime,
   parseTime,
   ratioFromTime,
   timeFromRatio,
@@ -49,6 +50,10 @@ const state = {
   cursor: 0, // playhead when no preview video is available
   sectionEnabled: false,
   previewUntil: null,
+  previewReady: false,
+  previewFps: null,
+  frameStep: 5,
+  speedPercent: 0,
   format: saved.format || "mp4",
   maxHeight: saved.maxHeight ?? 1080,
   bitrate: saved.bitrate ?? "",
@@ -59,12 +64,15 @@ const state = {
 
 const video = $("video");
 const hasPreview = () => !video.hidden && !!video.getAttribute("src") && !video.error;
+const frameRate = () => state.previewReady && hasPreview() && Number.isFinite(state.previewFps) && state.previewFps > 0
+  ? state.previewFps : null;
+const preciseTime = (time) => formatTime(time, { precise: true, decimals: frameRate() ? 3 : 1 });
 let localPreviewAttempted = false;
 const previewController = createPreviewController({
   invoke,
   toast,
-  setSource(path) {
-    usePreviewSource(tauri.core.convertFileSrc(path));
+  setSource(path, fps) {
+    usePreviewSource(tauri.core.convertFileSrc(path), fps);
   },
   showMessage(message) {
     $("preview-status").textContent = message;
@@ -87,7 +95,7 @@ function prepareLocalPreview() {
 
 $("prepare-preview").addEventListener("click", () => {
   $("preview-status").textContent = "Loading preview...";
-  if (state.info?.previewUrl && !localPreviewAttempted) usePreviewSource(state.info.previewUrl);
+  if (state.info?.previewUrl && !localPreviewAttempted) usePreviewSource(state.info.previewUrl, state.info.previewFps);
   else void prepareLocalPreview();
 });
 $("cancel-preview").addEventListener("click", () => {
@@ -269,8 +277,10 @@ function showVideo(url, info) {
   renderAll();
 }
 
-function usePreviewSource(source) {
+function usePreviewSource(source, fps) {
   video.pause();
+  state.previewReady = false;
+  state.previewFps = fps;
   video.src = source;
   video.poster = state.info?.thumbnail || "";
   video.hidden = false;
@@ -278,10 +288,13 @@ function usePreviewSource(source) {
   $("player-note").hidden = true;
   $("big-play").hidden = false;
   video.load();
+  renderEditingControls();
 }
 
 function showPosterFallback(message = "The remote preview stream is unavailable. Preparing a local preview with audio...") {
   video.pause();
+  state.previewReady = false;
+  state.previewFps = null;
   video.hidden = true;
   $("play-btn").disabled = true;
   $("preview-sel").disabled = true;
@@ -290,6 +303,8 @@ function showPosterFallback(message = "The remote preview stream is unavailable.
   if (state.info?.thumbnail) $("poster").src = state.info.thumbnail;
   $("player-note").hidden = false;
   $("player-note").textContent = message;
+  renderEditingControls();
+  renderSelection();
 }
 
 video.addEventListener("error", () => {
@@ -307,9 +322,12 @@ video.addEventListener("error", () => {
 });
 video.addEventListener("canplay", () => {
   if (!hasPreview()) return;
+  state.previewReady = true;
   $("play-btn").disabled = false;
   $("preview-sel").disabled = false;
   if (!localPreviewAttempted) $("preview-status").textContent = "Streaming preview ready.";
+  renderEditingControls();
+  renderSelection();
 });
 video.addEventListener("loadedmetadata", () => {
   if (!state.duration && Number.isFinite(video.duration)) {
@@ -340,6 +358,32 @@ $("paste-btn").addEventListener("click", async () => {
 
 /* ---------------- Playback ---------------- */
 const currentTime = () => (hasPreview() ? video.currentTime : state.cursor);
+
+function renderEditingControls() {
+  const fps = frameRate();
+  $("frame-step").disabled = !fps;
+  $("frame-step-value").textContent = `${state.frameStep} frame${state.frameStep === 1 ? "" : "s"}`;
+  $("frame-step").setAttribute("aria-valuetext", $("frame-step-value").textContent);
+  $("nudge-help").textContent = fps
+    ? `Frames mode (${fps.toFixed(3).replace(/\.?0+$/, "")} fps, nominal). Click a handle or Tab to it, then Left/Right: ${state.frameStep} frames; Shift: 1 frame.`
+    : `Seconds mode${state.previewReady ? " (preview frame rate unavailable)" : " (no ready preview)"}. Click a handle or Tab to it, then Left/Right: 1 s; Shift: 0.1 s.`;
+  $("playback-speed").disabled = !state.previewReady || !hasPreview();
+  const rate = 1 + state.speedPercent / 100;
+  const speedText = `${state.speedPercent > 0 ? "+" : ""}${state.speedPercent}% (${rate.toFixed(2)}x)`;
+  $("playback-speed-value").textContent = speedText;
+  $("playback-speed").setAttribute("aria-valuetext", speedText);
+  video.defaultPlaybackRate = rate;
+  video.playbackRate = rate;
+}
+
+$("frame-step").addEventListener("input", (event) => {
+  state.frameStep = Number(event.target.value);
+  renderEditingControls();
+});
+$("playback-speed").addEventListener("input", (event) => {
+  state.speedPercent = Number(event.target.value);
+  renderEditingControls();
+});
 
 function seek(time) {
   time = Math.min(Math.max(time, 0), state.duration);
@@ -394,10 +438,11 @@ $("preview-sel").addEventListener("click", previewSelection);
 
 /* ---------------- Section selection ---------------- */
 function setRange(start, end, moved) {
-  const r = normalizeRange(start, end, state.duration, moved);
+  const fps = frameRate();
+  const r = normalizeRange(start, end, state.duration, moved, fps ? 1 / fps : 0.5);
   state.start = r.start;
   state.end = r.end;
-  state.sectionEnabled = !isFullRange(r.start, r.end, state.duration);
+  state.sectionEnabled = !isFullRange(r.start, r.end, state.duration, fps ? Math.min(0.05, 0.5 / fps) : 0.05);
   renderSelection();
 }
 
@@ -449,8 +494,9 @@ const timeAt = (clientX) => timeFromRatio(ratioAt(clientX), state.duration);
 let drag = null;
 timeline.addEventListener("pointerdown", (e) => {
   if (!state.duration || e.button !== 0) return;
-  timeline.setPointerCapture(e.pointerId);
   const handle = e.target.closest(".handle");
+  (handle || timeline).focus({ preventScroll: true });
+  timeline.setPointerCapture(e.pointerId);
   if (handle) {
     drag = { mode: handle.id === "handle-start" ? "start" : "end", handle };
     handle.classList.add("dragging");
@@ -492,20 +538,23 @@ timeline.addEventListener("pointerleave", () => {
 
 for (const [id, which] of [["handle-start", "start"], ["handle-end", "end"]]) {
   $(id).addEventListener("keydown", (e) => {
-    const step = e.shiftKey ? 0.1 : 1;
-    const delta = e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0;
-    if (!delta) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || !state.duration) return;
+    const direction = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
+    if (!direction) return;
     e.preventDefault();
     e.stopPropagation();
-    if (which === "start") setRange(state.start + delta, state.end, "start");
-    else setRange(state.start, state.end + delta, "end");
+    video.pause();
+    state.previewUntil = null;
+    const next = nudgeTime(state[which], direction, { fps: frameRate(), frames: state.frameStep, shift: e.shiftKey });
+    if (which === "start") setRange(next, state.end, "start");
+    else setRange(state.start, next, "end");
     seek(which === "start" ? state.start : state.end);
   });
 }
 
 /* Global shortcuts (ignored while typing in a field). */
 document.addEventListener("keydown", (e) => {
-  if (!state.info || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!state.info || !$("settings").hidden || e.ctrlKey || e.metaKey || e.altKey) return;
   const target = e.target instanceof Element ? e.target : document.body;
   if (target.closest("input, select, textarea")) return;
   const key = e.key.toLowerCase();
@@ -598,7 +647,7 @@ $("folder-path").addEventListener("click", () => {
 function renderPlayhead() {
   const t = currentTime();
   $("playhead").style.left = `${ratioFromTime(t, state.duration) * 100}%`;
-  $("current-time").textContent = formatTime(t, { precise: true });
+  $("current-time").textContent = preciseTime(t);
 }
 
 function renderSelection() {
@@ -610,15 +659,20 @@ function renderSelection() {
   $("selection").style.opacity = state.sectionEnabled ? "1" : "0.35";
   $("handle-start").style.left = `${a}%`;
   $("handle-end").style.left = `${b}%`;
-  $("handle-start").setAttribute("aria-valuetext", formatTime(start, { precise: true }));
-  $("handle-end").setAttribute("aria-valuetext", formatTime(end, { precise: true }));
+  for (const [id, value] of [["handle-start", start], ["handle-end", end]]) {
+    $(id).setAttribute("aria-valuemin", "0");
+    $(id).setAttribute("aria-valuemax", String(duration));
+    $(id).setAttribute("aria-valuenow", String(value));
+    $(id).setAttribute("aria-valuetext", preciseTime(value));
+    $(id).setAttribute("aria-describedby", "nudge-help");
+  }
   for (const [id, value] of [["start-input", start], ["end-input", end]]) {
     if (document.activeElement !== $(id)) {
-      $(id).value = formatTime(value, { precise: true });
+      $(id).value = preciseTime(value);
       $(id).classList.remove("invalid");
     }
   }
-  $("range-length").textContent = `Selection: ${formatTime(end - start, { precise: true })}`;
+  $("range-length").textContent = `Selection: ${preciseTime(end - start)}`;
   $("section-toggle").checked = state.sectionEnabled;
   $("section-summary").textContent = state.sectionEnabled
     ? `(${formatTime(start)} – ${formatTime(end)})`

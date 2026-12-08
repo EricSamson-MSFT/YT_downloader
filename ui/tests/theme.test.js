@@ -25,6 +25,10 @@ function fixture(saved = {}) {
     getElementById(id) {
       if (!nodes.has(id)) nodes.set(id, {
         value: "", options: [{}], listeners: {},
+        attributes: {},
+        setAttribute(key, value) { this.attributes[key] = value; },
+        removeAttribute(key) { delete this.attributes[key]; },
+        focus() {},
         addEventListener(event, callback) { this.listeners[event] = callback; },
       });
       return nodes.get(id);
@@ -81,6 +85,24 @@ test("invalid saved appearance cannot inject CSS and falls back to system", () =
   const f = fixture({ "color-scheme": "invalid", "background-color": "url(https://example.com)" });
   assert.equal(f.meta.content, "light dark");
   assert.equal(f.properties.has("--custom-bg"), false);
+});
+
+test("hex entry applies and persists a color without relying on the native picker", () => {
+  const f = fixture();
+  f.get("background-hex").value = "#245680";
+  f.get("background-apply").listeners.click();
+  assert.equal(f.properties.get("--custom-bg"), "#245680");
+  assert.equal(f.get("background-color").value, "#245680");
+  assert.equal(f.values.get("background-color"), "#245680");
+  assert.match(f.get("background-value").textContent, /#245680/);
+  f.get("background-hex").value = "not a color";
+  f.get("background-apply").listeners.click();
+  assert.equal(f.values.get("background-color"), "#245680");
+  assert.equal(f.get("background-hex").attributes["aria-invalid"], "true");
+  assert.match(f.errors[0][0], /#RRGGBB/);
+  f.get("background-reset").listeners.click();
+  assert.equal(f.properties.has("--custom-bg"), false);
+  assert.equal(f.get("background-hex").attributes["aria-invalid"], undefined);
 });
 
 test("storage failure reports an error but still applies the selected theme", (t) => {

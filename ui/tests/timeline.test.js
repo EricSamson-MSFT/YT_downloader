@@ -8,6 +8,7 @@ import {
   formatTime,
   isFullRange,
   normalizeRange,
+  nudgeTime,
   parseTime,
   ratioFromTime,
   timeFromRatio,
@@ -70,4 +71,25 @@ test("byte, speed and ETA formatting", () => {
   assert.equal(formatSpeed(null), "");
   assert.equal(formatEta(65), "1:05 left");
   assert.equal(formatEta(undefined), "");
+});
+
+test("frame nudges use the preview rate, stay on its grid, and Shift always means one frame", () => {
+  const fps = 30000 / 1001;
+  let time = nudgeTime(0, 1, { fps, frames: 30 });
+  assert.ok(Math.abs(time - 1.001) < 1e-10);
+  time = nudgeTime(time, -1, { fps, frames: 30, shift: true });
+  assert.ok(Math.abs(time - 29 / fps) < 1e-10);
+  assert.equal(nudgeTime(1.017, 1, { fps: 30, frames: 1 }), 32 / 30);
+  assert.equal(nudgeTime(5, -1), 4);
+  assert.equal(nudgeTime(5, 1, { fps: null, shift: true }), 5.1);
+});
+
+test("single-frame selections survive normalization, display, and full-range detection", () => {
+  const fps = 60;
+  const r = normalizeRange(1 / fps, 2 / fps, 10, "end", 1 / fps);
+  assert.ok(Math.abs(r.end - r.start - 1 / fps) < 1e-10);
+  assert.equal(isFullRange(1 / fps, 10, 10, 0.5 / fps), false);
+  assert.equal(formatTime(1 / fps, { precise: true, decimals: 3 }), "0:00.017");
+  assert.equal(formatTime(59.9999, { precise: true, decimals: 3 }), "1:00.000");
+  assert.deepEqual(normalizeRange(-1, 10, 10, "start", 1 / fps), { start: 0, end: 10 });
 });

@@ -24,10 +24,23 @@ pub const EVENT: &str = "download-event";
     rename_all_fields = "camelCase"
 )]
 pub enum DownloadEvent {
-    Progress { id: u64, progress: Progress },
-    Done { id: u64, file: Option<String> },
-    Failed { id: u64, message: String },
-    Cancelled { id: u64 },
+    Progress {
+        id: u64,
+        progress: Progress,
+    },
+    Done {
+        id: u64,
+        file: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        frame_rate: Option<f64>,
+    },
+    Failed {
+        id: u64,
+        message: String,
+    },
+    Cancelled {
+        id: u64,
+    },
 }
 
 struct Job {
@@ -131,11 +144,13 @@ impl Downloads {
             });
 
             let mut file = None;
+            let mut frame_rate = None;
             for_each_line(stdout, |line| match parse_line(&line) {
                 OutputLine::Progress(progress) => {
                     let _ = app.emit(EVENT, DownloadEvent::Progress { id, progress });
                 }
                 OutputLine::File(path) => file = Some(path),
+                OutputLine::FrameRate(fps) => frame_rate = Some(fps),
                 OutputLine::Other(_) => {}
             });
 
@@ -149,7 +164,11 @@ impl Downloads {
                 DownloadEvent::Cancelled { id }
             } else {
                 match status {
-                    Ok(s) if s.success() => DownloadEvent::Done { id, file },
+                    Ok(s) if s.success() => DownloadEvent::Done {
+                        id,
+                        file,
+                        frame_rate,
+                    },
                     Ok(s) => DownloadEvent::Failed {
                         id,
                         message: error_message(&stderr_lines, &format!("yt-dlp exited with {s}")),
@@ -221,6 +240,7 @@ mod tests {
         let json = serde_json::to_value(DownloadEvent::Done {
             id: 3,
             file: Some("a.mp4".into()),
+            frame_rate: None,
         })
         .unwrap();
         assert_eq!(

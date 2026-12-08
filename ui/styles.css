@@ -229,6 +229,14 @@ main { max-width: 1240px; margin: 0 auto; padding: 4px 28px 40px; display: flex;
 .time-input:focus { border-color: rgba(168, 85, 247, 0.6); }
 .time-input.invalid { border-color: var(--danger); }
 .range-length { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.editing-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-top: 16px; }
+.editing-controls label { font-size: 13px; }
+.editing-controls output { font-variant-numeric: tabular-nums; }
+input[type="range"] { width: 100%; min-height: 36px; margin: 0; accent-color: var(--control-accent); }
+input[type="range"]:focus-visible, #background-hex:focus-visible, #background-color:focus-visible {
+  outline: 2px solid var(--control-accent); outline-offset: 3px;
+}
+.timeline .handle:focus-visible { outline: 2px solid var(--control-accent); outline-offset: 4px; }
 
 /* ---------- Options panel ---------- */
 .options { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
@@ -278,6 +286,8 @@ option { background: var(--popup-bg); }
 #file-name { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--text); font: inherit; }
 #file-name:focus-visible { outline: 2px solid var(--control-accent); outline-offset: 2px; }
 #background-color { width: 56px; height: 36px; padding: 2px; border: 1px solid var(--border); border-radius: 6px; background: var(--input-bg); cursor: pointer; }
+#background-hex { width: 100%; min-width: 0; padding: 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--input-bg); color: var(--text); font: inherit; }
+#background-hex[aria-invalid="true"] { border-color: var(--danger); }
 
 /* ---------- Downloads ---------- */
 #download-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }

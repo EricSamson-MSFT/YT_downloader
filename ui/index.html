@@ -115,6 +115,18 @@
               <span class="range-length" id="range-length"></span>
               <label>End <input id="end-input" class="time-input" spellcheck="false" /></label>
             </div>
+            <div class="editing-controls">
+              <div class="field">
+                <label for="frame-step">Handle nudge: <output id="frame-step-value" for="frame-step">5 frames</output></label>
+                <input id="frame-step" type="range" min="1" max="30" step="1" value="5" aria-describedby="nudge-help" disabled />
+                <p id="nudge-help" class="hint">Click a handle or Tab to it, then use Left/Right. Without a preview: 1 s (Shift: 0.1 s).</p>
+              </div>
+              <div class="field">
+                <label for="playback-speed">Preview speed: <output id="playback-speed-value" for="playback-speed">0% (1.00x)</output></label>
+                <input id="playback-speed" type="range" min="-30" max="30" step="1" value="0" aria-describedby="playback-speed-help" disabled />
+                <p id="playback-speed-help" class="hint">Preview only, from -30% to +30%. Downloads are unchanged.</p>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -223,7 +235,13 @@
             <input id="background-color" type="color" value="#f3f4f8" aria-describedby="background-help" />
             <button id="background-reset" type="button" class="btn ghost small">Reset background</button>
           </div>
-          <p id="background-help" class="hint">Changes the page background; panels keep readable theme colors. Reset to follow the selected theme.</p>
+          <label for="background-hex">Or enter a hex color (#RRGGBB)</label>
+          <div class="folder-row">
+            <input id="background-hex" type="text" value="#f3f4f8" maxlength="7" pattern="#[0-9a-fA-F]{6}" spellcheck="false" aria-describedby="background-help" />
+            <button id="background-apply" type="button" class="btn small">Apply</button>
+          </div>
+          <p id="background-value" class="hint" role="status"></p>
+          <p id="background-help" class="hint">Click the color swatch to choose a color, or type #RRGGBB and click Apply. Close Settings to see the page background; panels keep their theme colors. Reset restores the theme background.</p>
         </div>
 
         <div class="field">

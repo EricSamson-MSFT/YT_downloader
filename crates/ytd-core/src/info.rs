@@ -25,6 +25,8 @@ pub struct VideoInfo {
     /// A direct, progressive (audio+video) stream URL that the built-in
     /// `<video>` element can play for previewing and picking a section.
     pub preview_url: Option<String>,
+    /// Nominal frame rate of the selected progressive preview, not the full-resolution video.
+    pub preview_fps: Option<f64>,
 }
 
 fn str_field(v: &Value, key: &str) -> Option<String> {
@@ -63,7 +65,7 @@ impl VideoInfo {
         heights.sort_unstable_by(|a, b| b.cmp(a));
         heights.dedup();
 
-        let preview_url = formats
+        let preview = formats
             .iter()
             .filter(|f| has_codec(f, "vcodec") && has_codec(f, "acodec"))
             .filter(|f| f.get("protocol").and_then(Value::as_str) == Some("https"))
@@ -72,10 +74,12 @@ impl VideoInfo {
                 let height = f.get("height").and_then(Value::as_u64).unwrap_or(0);
                 let url = f.get("url").and_then(Value::as_str)?;
                 (height <= PREVIEW_MAX_HEIGHT && url.starts_with("https://"))
-                    .then(|| (height, url.to_owned()))
+                    .then(|| (height, url.to_owned(), f.get("fps").and_then(Value::as_f64)))
             })
-            .max_by_key(|(height, _)| *height)
-            .map(|(_, url)| url);
+            .max_by_key(|(height, _, _)| *height);
+        let (preview_url, preview_fps) = preview
+            .map(|(_, url, fps)| (Some(url), fps.filter(|fps| fps.is_finite() && *fps > 0.0)))
+            .unwrap_or_default();
 
         Ok(VideoInfo {
             title,
@@ -86,6 +90,7 @@ impl VideoInfo {
             is_live: v.get("is_live").and_then(Value::as_bool).unwrap_or(false),
             heights,
             preview_url,
+            preview_fps,
             id,
         })
     }
@@ -129,6 +134,18 @@ mod tests {
     fn picks_best_progressive_preview() {
         let info = VideoInfo::from_json(SAMPLE).unwrap();
         assert_eq!(info.preview_url.as_deref(), Some("https://x/22"));
+    }
+
+    #[test]
+    fn frame_rate_belongs_to_the_selected_preview() {
+        let info = VideoInfo::from_json(
+            r#"{"id":"x","fps":60,"formats":[
+                {"vcodec":"avc1","acodec":"mp4a","height":360,"protocol":"https","ext":"mp4","url":"https://x/360","fps":24},
+                {"vcodec":"avc1","acodec":"mp4a","height":720,"protocol":"https","ext":"mp4","url":"https://x/720","fps":29.97}
+            ]}"#,
+        ).unwrap();
+        assert_eq!(info.preview_fps, Some(29.97));
+        assert_eq!(VideoInfo::from_json(SAMPLE).unwrap().preview_fps, None);
     }
 
     #[test]

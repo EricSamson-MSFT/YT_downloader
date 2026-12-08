@@ -2,6 +2,8 @@ use std::path::Path;
 
 use crate::{DownloadRequest, OutputFormat, Result};
 
+pub const FPS_MARKER: &str = "ytd-preview-fps";
+
 /// Reuse normal download validation/progress, but insist on browser-playable codecs
 /// and never fall back to a full-resolution download for a preview.
 pub fn preview_args(
@@ -27,6 +29,10 @@ pub fn preview_args(
         "bv[height<=480][vcodec^=avc1]+ba[acodec^=mp4a]/b[height<=480][vcodec^=avc1][acodec^=mp4a]"
             .into();
     args.insert(0, "--ignore-config".into());
+    args.splice(
+        1..1,
+        ["--print".into(), format!("after_move:{FPS_MARKER} %(fps)j")],
+    );
     Ok(args)
 }
 

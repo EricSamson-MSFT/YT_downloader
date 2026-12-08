@@ -88,7 +88,7 @@ export function createPreviewController({ invoke, setSource, showMessage, setBus
           }
           invoke("preview_file", { path: payload.file }).then((path) => {
             if (current === generation) {
-              setSource(path);
+              setSource(path, payload.frameRate);
               showMessage("Local preview ready with audio.");
             }
           }).catch((err) => {

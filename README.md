@@ -25,7 +25,22 @@ A simple, elegant and efficient YouTube downloader for Windows, written in **Rus
    starts, then **Download another** allows parallel downloads.
 
 Keyboard: `Space`/`K` play/pause · `←`/`→` seek 5 s (`Shift` = 1 s) · `I`/`O` set start/end · `P` preview selection · `R` reset.
-With a handle focused, `←`/`→` nudge it by 1 s (`Shift` = 0.1 s).
+**Click a start/end handle or Tab to it** to focus it (a focus ring appears).
+With a handle focused, `←`/`→` nudge that boundary and seek the preview to it:
+- **Seconds mode** (no ready preview): 1 s per press, or 0.1 s with `Shift`.
+- **Frames mode** (ready preview with a reported frame rate): use **Handle nudge**
+  to choose 1–30 frames per press (default 5), or hold `Shift` for exactly 1 frame.
+  Nudging pauses playback. The mode and nominal preview frame rate appear below
+  the slider; times show milliseconds so individual frame changes are visible.
+  Frame steps use the selected preview stream's frame rate, not the download's
+  resolution or frame rate. Variable-frame-rate media uses this nominal grid,
+  not an exact per-frame timestamp index. If the preview has no reported frame
+  rate, the UI explicitly stays in seconds mode rather than guessing.
+
+**Preview speed** adjusts audio/video playback from **-30% (0.70x)** to
+**+30% (1.30x)** in 1% steps. Set it to **0% (1.00x)** for normal speed.
+It affects only the preview, including selection playback; downloaded files
+and section timestamps are unchanged.
 
 > **Frame-accurate cuts.** By default, sections are cut at the nearest keyframe, which is fast but can be off by a second or two. Turn on *Frame-accurate cuts* to re-encode around the cut points instead (slower).
 
@@ -41,8 +56,12 @@ Settings and do not interrupt downloads.
 ### Appearance and layout
 
 **Settings → Theme** offers **System** (default), **Light**, and **Dark**.
-System follows Windows theme changes automatically. **Main background color**
-customizes the page background while panels retain readable theme colors;
+System follows Windows theme changes automatically. For **Main background color**,
+click the color swatch to open the native picker. If the picker does not open,
+enter a six-digit hex color (for example `#245680`) in the text field and click
+**Apply** (or press `Enter`). The color swatch and status text confirm the choice.
+Close Settings to see the page background; panels retain readable theme colors.
+This changes the page around the panels, not the panels or the Windows title bar;
 **Reset background** restores the selected theme's default. Appearance choices
 are saved on this PC. Native window decorations follow Windows.
 

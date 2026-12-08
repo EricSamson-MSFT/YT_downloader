@@ -3,16 +3,17 @@
 export const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 /** Formats seconds as `m:ss` / `h:mm:ss`, optionally with tenths (`1:05.3`). */
-export function formatTime(seconds, { precise = false } = {}) {
+export function formatTime(seconds, { precise = false, decimals = 1 } = {}) {
   if (!Number.isFinite(seconds) || seconds < 0) seconds = 0;
-  const tenthsTotal = Math.round(seconds * 10);
-  const totalSeconds = precise ? Math.floor(tenthsTotal / 10) : Math.floor(seconds);
+  const scale = 10 ** decimals;
+  const fractionTotal = Math.round(seconds * scale);
+  const totalSeconds = precise ? Math.floor(fractionTotal / scale) : Math.floor(seconds);
   const h = Math.floor(totalSeconds / 3600);
   const m = Math.floor((totalSeconds % 3600) / 60);
   const s = totalSeconds % 60;
   const ss = String(s).padStart(2, "0");
   let out = h > 0 ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
-  if (precise) out += `.${tenthsTotal % 10}`;
+  if (precise) out += `.${String(fractionTotal % scale).padStart(decimals, "0")}`;
   return out;
 }
 
@@ -66,8 +67,16 @@ export function normalizeRange(start, end, duration, moved = "end", minGap = 0.5
 }
 
 /** True when the selection covers (practically) the whole video. */
-export const isFullRange = (start, end, duration) =>
-  start <= 0.05 && end >= (duration || 0) - 0.05;
+export const isFullRange = (start, end, duration, tolerance = 0.05) =>
+  start <= tolerance && end >= (duration || 0) - tolerance;
+
+/** Frame nudges land on the nominal preview frame grid; no preview uses seconds. */
+export function nudgeTime(time, direction, { fps = null, frames = 5, shift = false } = {}) {
+  if (Number.isFinite(fps) && fps > 0) {
+    return (Math.round(time * fps) + direction * (shift ? 1 : frames)) / fps;
+  }
+  return time + direction * (shift ? 0.1 : 1);
+}
 
 export function formatBytes(bytes) {
   if (!Number.isFinite(bytes) || bytes < 0) return "";

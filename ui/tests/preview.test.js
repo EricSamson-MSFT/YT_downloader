@@ -5,6 +5,7 @@ import { createPreviewController } from "../js/preview.js";
 function fixture(invoke) {
   const calls = [];
   const sources = [];
+  const frameRates = [];
   const messages = [];
   const busy = [];
   const errors = [];
@@ -14,14 +15,14 @@ function fixture(invoke) {
       if (invoke) return invoke(cmd, args);
       return cmd === "start_preview" ? 7 : args?.path;
     },
-    setSource: (path) => sources.push(path),
+    setSource: (path, fps) => { sources.push(path); frameRates.push(fps); },
     showMessage: (message) => messages.push(message),
     setBusy: (value) => busy.push(value),
     toast: (...args) => errors.push(args),
     onId() {},
   });
   controller.reset({ isLive: false }, "https://www.youtube.com/watch?v=example", "edge");
-  return { controller, calls, sources, messages, busy, errors };
+  return { controller, calls, sources, frameRates, messages, busy, errors };
 }
 
 test("local preview downloads with cookies, reports progress, and loads the validated file", async () => {
@@ -34,9 +35,10 @@ test("local preview downloads with cookies, reports progress, and loads the vali
   assert.equal(f.controller.handleEvent({ id: 8, kind: "done" }), false);
   f.controller.handleEvent({ id: 7, kind: "progress", progress: { percent: 45, speed: 1024 } });
   assert.match(f.messages.at(-1), /45%/);
-  f.controller.handleEvent({ id: 7, kind: "done", file: "cached-preview.mp4" });
+  f.controller.handleEvent({ id: 7, kind: "done", file: "cached-preview.mp4", frameRate: 24 });
   await new Promise(setImmediate);
   assert.deepEqual(f.sources, ["cached-preview.mp4"]);
+  assert.deepEqual(f.frameRates, [24]);
   assert.equal(f.busy.at(-1), false);
 });
 
