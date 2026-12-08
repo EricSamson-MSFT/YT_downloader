@@ -18,8 +18,10 @@ A simple, elegant and efficient YouTube downloader for Windows, written in **Rus
    - **▶ Preview selection** (`P`) plays exactly the selected section; **Reset** (`R`) selects everything.
 3. Choose a format, a quality and the destination folder, then click **Download**.
    You can enter an optional **File name** without its extension; leave it blank
-   to keep the video title. Download progress is shown beside the button and in
-   the activity list, including processing. The button is disabled while a job
+   to keep the video title. Download progress is shown once in the bottom
+   activity card, including startup, processing, errors, and completion.
+   The card includes cancellation and **Show in folder** after completion.
+   The button is disabled while a job
    starts, then **Download another** allows parallel downloads.
 
 Keyboard: `Space`/`K` play/pause · `←`/`→` seek 5 s (`Shift` = 1 s) · `I`/`O` set start/end · `P` preview selection · `R` reset.
@@ -35,6 +37,19 @@ stable version. An **Update available** badge and persistent banner link to the
 release page; nothing is installed automatically. You can also use **Settings →
 Check for updates**. Offline, rate-limit, and other check errors appear in
 Settings and do not interrupt downloads.
+
+### Appearance and layout
+
+**Settings → Theme** offers **System** (default), **Light**, and **Dark**.
+System follows Windows theme changes automatically. **Main background color**
+customizes the page background while panels retain readable theme colors;
+**Reset background** restores the selected theme's default. Appearance choices
+are saved on this PC. Native window decorations follow Windows.
+
+The default window is taller (1120 × 960), with a compact options panel and a
+single bottom progress card per download. On smaller screens or at higher
+display scaling, scroll to reach all controls; download cards scroll into view
+when a download starts.
 
 ### Video previews
 
@@ -103,7 +118,18 @@ ui/                  Frontend: plain HTML/CSS/JS, no build step
 
 ## Legal
 
-Only download content you have the right to download. Respect YouTube's Terms of Service and copyright law in your country.
+YT Downloader is **free and open-source software**, licensed under Apache-2.0.
+It is provided **"as is", without warranties or guarantees**.
+
+You are responsible for understanding what the app does and deciding whether and
+how to use it. **To the extent permitted by applicable law**, the author and
+contributors are not liable for unexpected behavior, loss, damage, or other
+consequences of its use. See the [LICENSE](LICENSE) for the full warranty
+disclaimer and limitation of liability.
+
+You must respect **YouTube's Terms of Service and rules**, applicable laws
+(including copyright law), and the rights of content owners. Only download
+content you are authorized to download.
 
 ## License
 

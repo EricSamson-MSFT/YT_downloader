@@ -11,6 +11,7 @@ import {
 } from "./timeline.js";
 import { initAppUpdates } from "./updates.js";
 import { createPreviewController } from "./preview.js";
+import { initAppearance } from "./theme.js";
 
 const tauri = window.__TAURI__;
 const invoke = (cmd, args) => tauri.core.invoke(cmd, args);
@@ -637,20 +638,11 @@ function renderAll() {
 const items = new Map();
 const pending = new Map();
 let startingDownload = false;
-let latestDownload = null;
 
 function renderDownloadButton() {
   $("download-btn").disabled = startingDownload;
   $("download-btn").lastChild.textContent = startingDownload ? " Starting download..." :
     [...items.values()].some((item) => !item.finished) ? " Download another" : " Download";
-}
-
-function updateDownloadProgress(id, percent, message) {
-  if (id !== latestDownload) return;
-  $("download-progress-panel").hidden = false;
-  if (percent == null) $("download-progress").removeAttribute("value");
-  else $("download-progress").value = percent;
-  $("download-progress-status").textContent = message;
 }
 
 function el(tag, className, text) {
@@ -678,18 +670,19 @@ function addDownloadItem(id, info, request) {
 
   const actions = el("div", "dl-actions");
   const cancel = el("button", "btn ghost small", "Cancel");
-  cancel.addEventListener("click", () => invoke("cancel_download", { id })
+  cancel.disabled = true;
+  cancel.addEventListener("click", () => invoke("cancel_download", { id: item.id })
     .catch((err) => toast(`Could not cancel download: ${err}`, { error: true })));
   actions.append(cancel);
 
   li.append(thumb, body, actions);
   $("download-list").prepend(li);
   $("downloads").hidden = false;
-  items.set(id, { li, bar, status, actions, cancel });
+  const item = { id, li, bar, status, actions, cancel };
+  items.set(id, item);
   renderDownloadButton();
-  // Replay events that arrived before the item existed.
-  for (const payload of pending.get(id) || []) handleDownloadEvent(payload);
-  pending.delete(id);
+  li.scrollIntoView({ block: "nearest" });
+  return item;
 }
 
 function finishItem(item, cls, message) {
@@ -727,12 +720,10 @@ function handleDownloadEvent(payload) {
       ];
       item.status.textContent = p.processing ? "Merging / converting / finalizing..."
         : `Downloading ${stream} · ${parts.filter(Boolean).join(" · ")}`;
-      updateDownloadProgress(payload.id, percent, item.status.textContent);
       break;
     }
     case "done": {
       finishItem(item, "done", payload.file ? `Saved · ${payload.file}` : "Done");
-      updateDownloadProgress(payload.id, 100, item.status.textContent);
       item.status.title = payload.file || "";
       if (payload.file) {
         const show = el("button", "btn ghost small", "Show in folder");
@@ -745,11 +736,9 @@ function handleDownloadEvent(payload) {
     }
     case "failed":
       finishItem(item, "failed", payload.message);
-      updateDownloadProgress(payload.id, 0, `Download failed: ${payload.message}`);
       break;
     case "cancelled":
       finishItem(item, "failed", "Cancelled");
-      updateDownloadProgress(payload.id, 0, "Download cancelled.");
       break;
   }
 }
@@ -775,14 +764,19 @@ $("download-btn").addEventListener("click", async () => {
   const info = state.info;
   startingDownload = true;
   renderDownloadButton();
-  latestDownload = null;
-  updateDownloadProgress(null, null, "Starting download...");
+  const startingId = Symbol("starting download");
+  const item = addDownloadItem(startingId, info, request);
   try {
     const id = await invoke("start_download", { request });
-    latestDownload = id;
-    addDownloadItem(id, info, request);
+    items.delete(startingId);
+    item.id = id;
+    item.cancel.disabled = false;
+    items.set(id, item);
+    // Replay events that arrived while the process was starting.
+    for (const payload of pending.get(id) || []) handleDownloadEvent(payload);
+    pending.delete(id);
   } catch (err) {
-    updateDownloadProgress(null, 0, `Could not start download: ${err}`);
+    finishItem(item, "failed", `Could not start download: ${err}`);
     toast(String(err), { error: true });
   } finally {
     startingDownload = false;
@@ -792,6 +786,7 @@ $("download-btn").addEventListener("click", async () => {
 
 /* ---------------- Startup ---------------- */
 async function init() {
+  initAppearance(toast);
   renderFolder();
   renderFormats();
   void initAppUpdates(invoke, toast);

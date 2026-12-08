@@ -4,6 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>YT Downloader</title>
+    <meta name="color-scheme" content="light dark" />
+    <script src="js/theme-init.js"></script>
     <link rel="stylesheet" href="styles.css" />
     <script type="module" src="js/main.js"></script>
   </head>
@@ -190,10 +192,6 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>
             Download
           </button>
-          <div id="download-progress-panel" hidden>
-            <progress id="download-progress" max="100" aria-label="Latest download progress"></progress>
-            <p id="download-progress-status" class="hint" role="status"></p>
-          </div>
         </aside>
       </section>
 
@@ -209,6 +207,23 @@
           <button id="settings-close" class="icon-btn" aria-label="Close settings">
             <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
           </button>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="theme-select">Theme</label>
+          <select id="theme-select">
+            <option value="system">System</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="field-label" for="background-color">Main background color</label>
+          <div class="folder-row">
+            <input id="background-color" type="color" value="#f3f4f8" aria-describedby="background-help" />
+            <button id="background-reset" type="button" class="btn ghost small">Reset background</button>
+          </div>
+          <p id="background-help" class="hint">Changes the page background; panels keep readable theme colors. Reset to follow the selected theme.</p>
         </div>
 
         <div class="field">
@@ -246,6 +261,12 @@
           <p class="hint">If YouTube asks you to “sign in to confirm you're not a bot” or a video is age-restricted, pick a browser where you are signed in to YouTube. Close the browser first if it's Chrome/Edge.</p>
         </div>
         <p class="hint">yt-dlp is updated automatically every few days to keep up with YouTube changes.</p>
+        <section class="field" aria-labelledby="usage-notice-title">
+          <h3 id="usage-notice-title">Free and open source</h3>
+          <p class="hint">YT Downloader is free and open-source software, licensed under Apache-2.0. It is provided "as is", without warranties or guarantees.</p>
+          <p class="hint">You are responsible for understanding what the app does and deciding whether and how to use it. To the extent permitted by applicable law, the author and contributors are not liable for unexpected behavior, loss, damage, or other consequences of its use.</p>
+          <p class="hint">You must respect YouTube's Terms of Service and rules, applicable laws, and the rights of content owners. Only download content you are authorized to download.</p>
+        </section>
       </div>
     </div>
 
